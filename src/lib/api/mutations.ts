@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { addMonths, isoDate, parseISO } from "@/lib/finance/dates";
+import { occurrencesBetween, recurringTransactionRow } from "@/lib/finance/recurrence";
 import { isInstallmentSettled } from "@/lib/finance/installments";
 import { fromCents, splitInstallments, toCents } from "@/lib/finance/money";
 import type { Tables } from "@/lib/finance/types";
@@ -258,9 +259,20 @@ export function useUpdateInstallmentPlan() {
   });
 }
 
+/** Inserts recurring-rule occurrences, ignoring the ones already generated. */
+export async function insertRecurringRows(
+  rows: Array<ReturnType<typeof recurringTransactionRow>>,
+): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await supabase
+    .from("transactions")
+    .upsert(rows as never, { onConflict: "recurring_rule_id,date", ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
 /**
- * Materializes the occurrences of a recurring rule for the next N months,
- * skipping months that already have a generated transaction.
+ * Materializes the occurrences of a recurring rule for the next N months
+ * (from today on), skipping dates that already have a generated transaction.
  */
 export function useGenerateRecurring() {
   const queryClient = useQueryClient();
@@ -281,48 +293,14 @@ export function useGenerateRecurring() {
         .eq("recurring_rule_id", ruleId);
       const existingDates = new Set((existing ?? []).map((t) => t.date));
 
-      const stepMonths =
-        rule.frequency === "MONTHLY"
-          ? 1
-          : rule.frequency === "QUARTERLY"
-            ? 3
-            : rule.frequency === "YEARLY"
-              ? 12
-              : 0;
-
-      const base = parseISO(rule.start_date);
-      const rows = [];
-      for (let i = 0; i < months; i += 1) {
-        const occurrence =
-          stepMonths === 0
-            ? new Date(base.getTime() + i * 7 * 24 * 60 * 60 * 1000)
-            : addMonths(base, i * stepMonths);
-        if (rule.day_of_month && stepMonths > 0) {
-          const last = new Date(occurrence.getFullYear(), occurrence.getMonth() + 1, 0).getDate();
-          occurrence.setDate(Math.min(rule.day_of_month, last));
-        }
-        const date = isoDate(occurrence);
-        if (rule.end_date && date > rule.end_date) break;
-        if (existingDates.has(date)) continue;
-        rows.push({
-          user_id: userId,
-          kind: rule.kind,
-          nature: "FIXED" as const,
-          description: rule.description,
-          amount: rule.amount,
-          date,
-          category_id: rule.category_id,
-          account_id: rule.account_id,
-          card_id: rule.card_id,
-          payment_method: rule.card_id ? ("CREDIT" as const) : ("PIX" as const),
-          recurring_rule_id: rule.id,
-          paid: false,
-        });
-      }
-      if (rows.length === 0) return 0;
-      const { error: insertError } = await supabase.from("transactions").insert(rows);
-      if (insertError) throw new Error(insertError.message);
-      return rows.length;
+      const today = new Date();
+      const dates = occurrencesBetween(
+        rule,
+        isoDate(today),
+        isoDate(addMonths(today, months)),
+      ).filter((date) => !existingDates.has(date));
+      await insertRecurringRows(dates.map((date) => recurringTransactionRow(rule, date, userId)));
+      return dates.length;
     },
     onSuccess: (count) => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -330,4 +308,36 @@ export function useGenerateRecurring() {
     },
     onError: (error: Error) => toast.error(error.message),
   });
+}
+
+/**
+ * Applies a rule edit to the transactions it already generated: description,
+ * type, category and account for all of them; the amount only from today on,
+ * so past months keep what was actually recorded.
+ */
+export async function syncRuleTransactions(rule: {
+  id: string;
+  description: string;
+  kind: "INCOME" | "EXPENSE" | "TRANSFER";
+  amount: number;
+  category_id: string | null;
+  account_id: string | null;
+}): Promise<void> {
+  const common = {
+    description: rule.description,
+    kind: rule.kind,
+    category_id: rule.category_id,
+    account_id: rule.account_id,
+  };
+  const { error } = await supabase
+    .from("transactions")
+    .update(common)
+    .eq("recurring_rule_id", rule.id);
+  if (error) throw new Error(error.message);
+  const { error: amountError } = await supabase
+    .from("transactions")
+    .update({ amount: rule.amount })
+    .eq("recurring_rule_id", rule.id)
+    .gt("date", isoDate(new Date()));
+  if (amountError) throw new Error(amountError.message);
 }

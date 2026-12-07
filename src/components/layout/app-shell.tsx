@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
+import { useRecurringAutoSync } from "@/lib/api/recurring-sync";
 import { useProfile } from "@/lib/api/queries";
 import { cn } from "@/lib/utils";
 
@@ -63,7 +64,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/lancamentos", label: "Lançamentos", icon: ArrowLeftRight },
       { to: "/contas", label: "Contas", icon: Wallet },
       { to: "/cartoes", label: "Cartões", icon: CreditCard },
-      { to: "/recorrentes", label: "Recorrentes", icon: Repeat },
+      { to: "/recorrentes", label: "Recorrências", icon: Repeat },
       { to: "/parcelamentos", label: "Parcelamentos", icon: Layers },
     ],
   },
@@ -224,6 +225,7 @@ function CommandMenu({
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  useRecurringAutoSync();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });

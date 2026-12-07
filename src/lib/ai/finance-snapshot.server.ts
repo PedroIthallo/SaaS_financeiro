@@ -79,6 +79,7 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
       supabase.from("transactions").select("amount,kind,account_id,to_account_id,card_id,date"),
     ]);
 
+  const todayIso = new Date().toISOString().slice(0, 10);
   const catName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
   const accName = new Map((accounts.data ?? []).map((a) => [a.id, a.name]));
 
@@ -97,7 +98,7 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
   const balances = (accounts.data ?? []).map((account) => {
     let balance = Number(account.initial_balance);
     for (const t of allTx.data ?? []) {
-      if (t.card_id) continue;
+      if (t.card_id || t.date > todayIso) continue;
       if (t.account_id === account.id) {
         if (t.kind === "INCOME") balance += Number(t.amount);
         else balance -= Number(t.amount);
@@ -112,6 +113,22 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
       saldo: money(balance),
     };
   });
+
+  // Receitas/despesas sem conta vinculada (ex.: recorrências) também compõem o saldo.
+  let unlinked = 0;
+  for (const t of allTx.data ?? []) {
+    if (t.account_id || t.date > todayIso) continue;
+    if (t.kind === "INCOME") unlinked += Number(t.amount);
+    else if (t.kind === "EXPENSE" && !t.card_id) unlinked -= Number(t.amount);
+  }
+  if (unlinked !== 0) {
+    balances.push({
+      conta: "Sem conta vinculada",
+      tipo: "OTHER" as const,
+      reservado: false,
+      saldo: money(unlinked),
+    });
+  }
 
   return {
     mes: month,

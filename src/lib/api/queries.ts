@@ -27,13 +27,24 @@ export const qk = {
   budgets: ["budgets"] as const,
 };
 
+const PAGE_SIZE = 1000;
+
+/** Lê a tabela inteira em páginas (o servidor limita cada resposta a 1000 linhas). */
 async function selectAll<T>(table: string, order: { column: string; ascending?: boolean }) {
-  const { data, error } = await supabase
-    .from(table as never)
-    .select("*")
-    .order(order.column, { ascending: order.ascending ?? true });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as T[];
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table as never)
+      .select("*")
+      .order(order.column, { ascending: order.ascending ?? true })
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
 }
 
 export function useProfile(): UseQueryResult<Profile | null> {

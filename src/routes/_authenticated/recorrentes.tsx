@@ -1,6 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pause, Pencil, Play, Plus, RefreshCw, Trash2, Repeat } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Lightbulb,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Scale,
+  Trash2,
+} from "lucide-react";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
@@ -19,10 +31,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { qk } from "@/lib/api/queries";
-import { useDeleteRow, useGenerateRecurring, useUpsertRow } from "@/lib/api/mutations";
+import {
+  syncRuleTransactions,
+  useDeleteRow,
+  useGenerateRecurring,
+  useUpsertRow,
+} from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
-import { isoDate } from "@/lib/finance/dates";
+import { formatDate, isoDate } from "@/lib/finance/dates";
 import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
+import { monthlyEquivalent } from "@/lib/finance/recurrence";
 import {
   FREQ_LABEL,
   type RecurrenceFreq,
@@ -33,20 +51,25 @@ import {
 export const Route = createFileRoute("/_authenticated/recorrentes")({
   head: () => ({
     meta: [
-      { title: "Recorrentes — SaasFin" },
-      { name: "description", content: "Assinaturas e contas fixas com geração automática." },
-      { property: "og:title", content: "Recorrentes — SaasFin" },
-      { property: "og:description", content: "Configure despesas e receitas recorrentes." },
+      { title: "Recorrências — SaasFin" },
+      {
+        name: "description",
+        content: "Receitas e despesas fixas que entram sozinhas nos seus lançamentos.",
+      },
+      { property: "og:title", content: "Recorrências — SaasFin" },
+      { property: "og:description", content: "Configure receitas e despesas recorrentes." },
     ],
   }),
   component: RecurringPage,
 });
 
 const NONE = "__none";
+const LOOKS_LIKE_INCOME =
+  /sal[aá]rio|\bvale\b|renda|receita|13[ºo]|b[ôo]nus|comiss|freelanc|rendimento|dividendo|aposentadoria|pens[aã]o/i;
 
 function RecurringPage() {
   const data = useFinanceData(new Date());
-  const upsert = useUpsertRow("recurring_rules", [qk.recurring]);
+  const upsert = useUpsertRow("recurring_rules", [qk.recurring, qk.transactions]);
   const remove = useDeleteRow("recurring_rules", [qk.recurring, qk.transactions]);
   const generate = useGenerateRecurring();
 
@@ -60,6 +83,18 @@ function RecurringPage() {
   const [startDate, setStartDate] = useState(() => isoDate(new Date()));
   const [categoryId, setCategoryId] = useState(NONE);
   const [accountId, setAccountId] = useState(NONE);
+
+  async function changeKind(rule: RecurringRule, nextKind: TxKind) {
+    await upsert.mutateAsync({ id: rule.id, kind: nextKind });
+    await syncRuleTransactions({
+      id: rule.id,
+      description: rule.description,
+      kind: nextKind,
+      amount: Number(rule.amount),
+      category_id: rule.category_id,
+      account_id: rule.account_id,
+    });
+  }
 
   function reset() {
     setEditingId(null);
@@ -94,8 +129,8 @@ function RecurringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Despesas recorrentes"
-        description="Cadastre uma vez e gere as ocorrências futuras quando quiser."
+        title="Recorrências"
+        description="Receitas e despesas fixas: cadastre uma vez e elas entram sozinhas nos seus lançamentos, no saldo e nos relatórios."
         actions={
           <>
             <Button onClick={openNew}>
@@ -112,8 +147,7 @@ function RecurringPage() {
               onSubmit={async () => {
                 const value = parseAmountInput(amount);
                 if (!description.trim() || value <= 0) return false;
-                await upsert.mutateAsync({
-                  ...(editingId ? { id: editingId } : {}),
+                const values = {
                   description: description.trim(),
                   kind,
                   amount: value,
@@ -122,7 +156,9 @@ function RecurringPage() {
                   start_date: startDate,
                   category_id: categoryId === NONE ? null : categoryId,
                   account_id: accountId === NONE ? null : accountId,
-                });
+                };
+                await upsert.mutateAsync({ ...(editingId ? { id: editingId } : {}), ...values });
+                if (editingId) await syncRuleTransactions({ id: editingId, ...values });
                 reset();
                 return true;
               }}
@@ -226,17 +262,34 @@ function RecurringPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           loading={data.loading}
-          label="Compromisso mensal recorrente"
+          label="Receitas recorrentes / mês"
+          value={data.recurringIncomeMonthly}
+          icon={ArrowDownLeft}
+          tone="positive"
+        />
+        <StatCard
+          loading={data.loading}
+          label="Despesas recorrentes / mês"
           value={data.recurringMonthly}
+          icon={ArrowUpRight}
           tone="negative"
+        />
+        <StatCard
+          loading={data.loading}
+          label="Saldo recorrente / mês"
+          value={data.recurringIncomeMonthly - data.recurringMonthly}
+          icon={Scale}
+          tone={data.recurringIncomeMonthly - data.recurringMonthly >= 0 ? "positive" : "negative"}
+          hint="Receitas fixas menos despesas fixas"
         />
         <StatCard
           loading={data.loading}
           label="Regras ativas"
           value={`${data.recurringRules.filter((r) => !r.paused).length}`}
+          hint="Geradas automaticamente até o fim do mês"
         />
       </div>
 
@@ -256,18 +309,45 @@ function RecurringPage() {
             {data.recurringRules.map((rule) => (
               <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-medium">
-                    {rule.description}{" "}
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    {rule.description}
+                    <Badge variant={rule.kind === "INCOME" ? "success" : "danger"}>
+                      {rule.kind === "INCOME" ? "Receita" : "Despesa"}
+                    </Badge>
                     {rule.paused ? <Badge variant="secondary">Pausada</Badge> : null}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {FREQ_LABEL[rule.frequency]}
-                    {rule.day_of_month ? ` · todo dia ${rule.day_of_month}` : ""} ·{" "}
-                    {rule.kind === "INCOME" ? "Receita" : "Despesa"}
+                    {rule.day_of_month ? ` · todo dia ${rule.day_of_month}` : ""} · desde{" "}
+                    {formatDate(rule.start_date)}
+                    {rule.frequency !== "MONTHLY"
+                      ? ` · equivale a ${formatCurrency(monthlyEquivalent(rule))}/mês`
+                      : ""}
                   </p>
+                  {rule.kind === "EXPENSE" && LOOKS_LIKE_INCOME.test(rule.description) ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-warning-soft-foreground">
+                      <Lightbulb className="size-3.5" aria-hidden />
+                      Parece uma receita, mas está como despesa.
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7"
+                        onClick={() => void changeKind(rule, "INCOME")}
+                      >
+                        Mudar para receita
+                      </Button>
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-numeric font-semibold">{formatCurrency(rule.amount)}</span>
+                  <span
+                    className={`text-numeric font-semibold ${
+                      rule.kind === "INCOME" ? "text-success" : "text-destructive"
+                    }`}
+                  >
+                    {rule.kind === "INCOME" ? "+" : "−"}
+                    {formatCurrency(rule.amount)}
+                  </span>
                   <Button
                     variant="outline"
                     size="sm"

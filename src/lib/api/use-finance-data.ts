@@ -16,6 +16,7 @@ import {
   totalSaved,
 } from "@/lib/finance/calculations";
 import { buildAlerts } from "@/lib/finance/alerts";
+import { monthlyEquivalent } from "@/lib/finance/recurrence";
 import { isoDate, lastMonths, monthPeriod, previousMonthPeriod } from "@/lib/finance/dates";
 import { roundMoney, safeRate, sumMoney } from "@/lib/finance/money";
 import {
@@ -73,16 +74,19 @@ export function useFinanceData(reference: Date) {
       period,
     });
 
+    const activeRules = (recurring.data ?? []).filter((rule) => !rule.paused);
     const recurringMonthly = sumMoney(
-      (recurring.data ?? [])
-        .filter((rule) => !rule.paused && rule.kind === "EXPENSE")
-        .map((rule) => rule.amount as unknown as number),
+      activeRules.filter((rule) => rule.kind === "EXPENSE").map((rule) => monthlyEquivalent(rule)),
     );
-    const upcomingInstallments = futureInstallments(txAll, isoDate(reference));
+    const recurringIncomeMonthly = sumMoney(
+      activeRules.filter((rule) => rule.kind === "INCOME").map((rule) => monthlyEquivalent(rule)),
+    );
+    const upcomingInstallments = futureInstallments(txAll, isoDate(new Date()));
     const projection = projectBalance({
       currentBalance: totalAvailable(accs, txAll),
-      recurringExpenses: recurringMonthly,
-      installments: upcomingInstallments,
+      transactions: txAll,
+      from: isoDate(new Date()),
+      to: period.to,
     });
 
     const targetRate = Number(profile.data?.savings_target_rate ?? 20);
@@ -143,6 +147,7 @@ export function useFinanceData(reference: Date) {
       alerts,
       upcomingInstallments,
       recurringMonthly,
+      recurringIncomeMonthly,
     };
   }, [
     reference,

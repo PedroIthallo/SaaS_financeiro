@@ -88,7 +88,7 @@ export function buildAlerts(params: {
       id: "projection",
       level: "danger",
       title: "Saldo projetado negativo",
-      detail: `Considerando recorrentes e parcelas futuras: ${formatCurrency(params.projection.projectedBalance)}`,
+      detail: `Considerando o que está previsto até o fim do mês: ${formatCurrency(params.projection.projectedBalance)}`,
     });
   }
 

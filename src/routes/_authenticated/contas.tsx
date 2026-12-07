@@ -21,7 +21,7 @@ import {
 import { qk } from "@/lib/api/queries";
 import { useDeleteRow, useUpsertRow } from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
-import { accountBalance } from "@/lib/finance/calculations";
+import { accountBalance, unlinkedBalance } from "@/lib/finance/calculations";
 import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
 import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from "@/lib/finance/types";
 
@@ -171,6 +171,20 @@ function AccountsPage() {
           />
         ) : (
           <ul className="divide-y divide-border">
+            {unlinkedBalance(data.transactions) !== 0 ? (
+              <li className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="font-medium">Sem conta vinculada</p>
+                  <p className="text-xs text-muted-foreground">
+                    Receitas e despesas lançadas (inclusive recorrências) sem escolher uma conta.
+                    Entram no saldo disponível.
+                  </p>
+                </div>
+                <span className="text-numeric font-semibold">
+                  {formatCurrency(unlinkedBalance(data.transactions))}
+                </span>
+              </li>
+            ) : null}
             {data.accounts.map((account) => (
               <li key={account.id} className="flex items-center justify-between gap-3 py-3">
                 <div>

@@ -2,7 +2,7 @@ import { isWithinInterval, parseISO } from "date-fns";
 
 import { roundMoney, safeRate, sumMoney } from "./money";
 import type { Account, Budget, Card, Category, Goal, Investment, Transaction } from "./types";
-import type { Period } from "./dates";
+import { isoDate, type Period } from "./dates";
 
 export function inPeriod(tx: { date: string }, period: Period): boolean {
   return isWithinInterval(parseISO(tx.date), {
@@ -44,10 +44,21 @@ export function summarizeCashflow(transactions: Transaction[]): CashflowSummary 
   };
 }
 
-/** Balance of an account = initial balance + incomes - expenses +/- transfers. */
-export function accountBalance(account: Account, transactions: Transaction[]): number {
+const todayIso = () => isoDate(new Date());
+
+/**
+ * Balance of an account = initial balance + incomes - expenses +/- transfers.
+ * Only transactions dated up to `asOf` (default: today) count: scheduled ones
+ * (future installments, recurring rules) do not change today's balance.
+ */
+export function accountBalance(
+  account: Account,
+  transactions: Transaction[],
+  asOf: string = todayIso(),
+): number {
   const initial = Number(account.initial_balance);
   const delta = transactions.reduce((acc, tx) => {
+    if (tx.date > asOf) return acc;
     const amount = Number(tx.amount);
     if (tx.kind === "INCOME" && tx.account_id === account.id) return acc + amount;
     if (tx.kind === "EXPENSE" && tx.account_id === account.id && !tx.card_id) return acc - amount;
@@ -60,9 +71,28 @@ export function accountBalance(account: Account, transactions: Transaction[]): n
   return roundMoney(initial + delta);
 }
 
-export function totalAvailable(accounts: Account[], transactions: Transaction[]): number {
+/**
+ * Net of transactions not linked to any account (income in, non-card expenses
+ * out) up to `asOf`. They are part of the available money, so recurring rules
+ * and entries without an account still show up in the balances.
+ */
+export function unlinkedBalance(transactions: Transaction[], asOf: string = todayIso()): number {
   return sumMoney(
-    accounts.filter((a) => !a.is_savings).map((a) => accountBalance(a, transactions)),
+    transactions
+      .filter((tx) => !tx.account_id && tx.date <= asOf)
+      .map((tx) => {
+        const amount = Number(tx.amount);
+        if (tx.kind === "INCOME") return amount;
+        if (tx.kind === "EXPENSE" && !tx.card_id) return -amount;
+        return 0;
+      }),
+  );
+}
+
+export function totalAvailable(accounts: Account[], transactions: Transaction[]): number {
+  return roundMoney(
+    sumMoney(accounts.filter((a) => !a.is_savings).map((a) => accountBalance(a, transactions))) +
+      unlinkedBalance(transactions),
   );
 }
 
@@ -248,21 +278,50 @@ export function futureInstallments(transactions: Transaction[], from: string): n
 
 export interface Projection {
   currentBalance: number;
+  /** Receitas ainda previstas até o fim do período. */
+  scheduledIncome: number;
+  /** Despesas de regras recorrentes ainda previstas até o fim do período. */
   recurringExpenses: number;
+  /** Parcelas que vencem até o fim do período. */
   installments: number;
+  /** Demais despesas já lançadas com data futura no período. */
+  otherExpenses: number;
   projectedBalance: number;
   negative: boolean;
 }
 
+/**
+ * Projected balance at the end of the period: today's balance plus the income
+ * and minus the expenses already scheduled (recurring rules, installments and
+ * future-dated entries) after `from` and up to `to`. Card purchases are left out
+ * because they leave the account only when the invoice is paid.
+ */
 export function projectBalance(params: {
   currentBalance: number;
-  recurringExpenses: number;
-  installments: number;
+  transactions: Transaction[];
+  from: string;
+  to: string;
 }): Projection {
+  const upcoming = params.transactions.filter((t) => t.date > params.from && t.date <= params.to);
+  const sum = (rows: Transaction[]) => sumMoney(rows.map((t) => t.amount as unknown as number));
+  const expenses = upcoming.filter((t) => t.kind === "EXPENSE" && !t.card_id);
+
+  const scheduledIncome = sum(upcoming.filter((t) => t.kind === "INCOME"));
+  const recurringExpenses = sum(expenses.filter((t) => t.recurring_rule_id));
+  const installments = sum(expenses.filter((t) => !t.recurring_rule_id && t.installment_plan_id));
+  const otherExpenses = sum(expenses.filter((t) => !t.recurring_rule_id && !t.installment_plan_id));
   const projectedBalance = roundMoney(
-    params.currentBalance - params.recurringExpenses - params.installments,
+    params.currentBalance + scheduledIncome - recurringExpenses - installments - otherExpenses,
   );
-  return { ...params, projectedBalance, negative: projectedBalance < 0 };
+  return {
+    currentBalance: params.currentBalance,
+    scheduledIncome,
+    recurringExpenses,
+    installments,
+    otherExpenses,
+    projectedBalance,
+    negative: projectedBalance < 0,
+  };
 }
 
 export function savingsPlan(income: number, targetRate: number, achieved: number) {

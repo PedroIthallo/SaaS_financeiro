@@ -383,15 +383,23 @@ function DashboardPage() {
             <Panel title="Previsão financeira">
               <dl className="space-y-2 text-sm">
                 <Row label="Saldo atual" value={data.projection.currentBalance} />
+                <Row label="Receitas a receber" value={data.projection.scheduledIncome} />
                 <Row label="Despesas recorrentes" value={-data.projection.recurringExpenses} />
-                <Row label="Parcelas futuras" value={-data.projection.installments} />
+                <Row label="Parcelas do mês" value={-data.projection.installments} />
+                {data.projection.otherExpenses > 0 ? (
+                  <Row label="Outras despesas previstas" value={-data.projection.otherExpenses} />
+                ) : null}
                 <div className="border-t border-border pt-2">
-                  <Row label="Saldo projetado" value={data.projection.projectedBalance} strong />
+                  <Row
+                    label="Saldo projetado (fim do mês)"
+                    value={data.projection.projectedBalance}
+                    strong
+                  />
                 </div>
               </dl>
               {data.projection.negative ? (
                 <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground">
-                  Atenção: considerando recorrentes e parcelas futuras, seu saldo pode ficar
+                  Atenção: considerando o que está previsto até o fim do mês, seu saldo pode ficar
                   negativo.
                 </p>
               ) : null}

@@ -1,4 +1,5 @@
 import {
+  addDays,
   addMonths,
   addWeeks,
   addYears,
@@ -68,4 +69,4 @@ export function nextOccurrence(
   }
 }
 
-export { addMonths, endOfMonth, parseISO, startOfMonth, subMonths };
+export { addDays, addMonths, endOfMonth, parseISO, startOfMonth, subMonths };
