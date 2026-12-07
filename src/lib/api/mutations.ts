@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { addMonths, isoDate, parseISO } from "@/lib/finance/dates";
+import { isInstallmentSettled } from "@/lib/finance/installments";
 import { fromCents, splitInstallments, toCents } from "@/lib/finance/money";
 import type { Tables } from "@/lib/finance/types";
 
@@ -116,7 +117,7 @@ export function useCreateInstallmentPlan() {
         installment_plan_id: plan.id,
         installment_number: index + 1,
         installments_total: input.installments_count,
-        paid: index === 0,
+        paid: isoDate(addMonths(firstDue, index)) <= isoDate(new Date()),
       }));
       const { error: txError } = await supabase.from("transactions").insert(rows);
       if (txError) throw new Error(txError.message);
@@ -164,12 +165,13 @@ export function useUpdateInstallmentPlan() {
 
       const { data: txs, error: txError } = await supabase
         .from("transactions")
-        .select("id,paid,amount,installment_number")
+        .select("id,paid,date,amount,installment_number")
         .eq("installment_plan_id", input.id);
       if (txError) throw new Error(txError.message);
 
-      const paid = (txs ?? []).filter((t) => t.paid);
-      const unpaid = (txs ?? []).filter((t) => !t.paid);
+      const todayIso = isoDate(new Date());
+      const paid = (txs ?? []).filter((t) => isInstallmentSettled(t, todayIso));
+      const unpaid = (txs ?? []).filter((t) => !isInstallmentSettled(t, todayIso));
       const paidNumbers = new Set(paid.map((t) => t.installment_number ?? 0));
       const highestPaid = Math.max(0, ...paidNumbers);
       if (count < highestPaid) {
@@ -226,6 +228,7 @@ export function useUpdateInstallmentPlan() {
               card_id: input.card_id,
               payment_method: method,
               installments_total: count,
+              paid: true,
             })
             .eq("id", t.id);
           if (error) throw new Error(error.message);

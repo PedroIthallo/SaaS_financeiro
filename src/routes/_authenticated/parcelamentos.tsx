@@ -26,7 +26,7 @@ import {
 import { qk, useInstallmentPlans } from "@/lib/api/queries";
 import { useFinanceData } from "@/lib/api/use-finance-data";
 import { formatDate, isoDate } from "@/lib/finance/dates";
-import { analyzeInstallments } from "@/lib/finance/installments";
+import { analyzeInstallments, isInstallmentSettled } from "@/lib/finance/installments";
 import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
 import type { InstallmentPlan } from "@/lib/finance/types";
 
@@ -70,13 +70,14 @@ function InstallmentsPage() {
 
   function openEdit(plan: InstallmentPlan) {
     const planTx = data.transactions.filter((t) => t.installment_plan_id === plan.id);
-    const reference = planTx.find((t) => !t.paid) ?? planTx[0];
+    const today = isoDate(new Date());
+    const reference = planTx.find((t) => !isInstallmentSettled(t, today)) ?? planTx[0];
     const value = reference
       ? Number(reference.amount)
       : plan.total_amount / plan.installments_count;
     setEditInstallment(String(Math.round(value * 100) / 100).replace(".", ","));
     setEditCount(String(plan.installments_count));
-    setEditPaid(planTx.filter((t) => t.paid).length);
+    setEditPaid(planTx.filter((t) => isInstallmentSettled(t, today)).length);
     setEditingId(plan.id);
     setEditDescription(plan.description);
     setEditCategoryId(plan.category_id ?? NONE);
@@ -262,7 +263,8 @@ function InstallmentsPage() {
           <ul className="divide-y divide-border">
             {(plans.data ?? []).map((plan) => {
               const paidCount = data.transactions.filter(
-                (t) => t.installment_plan_id === plan.id && t.paid,
+                (t) =>
+                  t.installment_plan_id === plan.id && isInstallmentSettled(t, isoDate(new Date())),
               ).length;
               return (
                 <li
@@ -314,7 +316,7 @@ function InstallmentsPage() {
         open={editOpen}
         onOpenChange={setEditOpen}
         title="Editar parcelamento"
-        description="Parcelas já pagas continuam como estão. As demais são refeitas com o novo valor e número de parcelas."
+        description="Parcelas pagas ou já vencidas continuam como estão. As demais são refeitas com o novo valor e número de parcelas."
         submitLabel="Salvar alterações"
         onSubmit={async () => {
           const value = parseAmountInput(editInstallment);
@@ -354,7 +356,7 @@ function InstallmentsPage() {
         </div>
         {editAnalysis ? (
           <p className="text-xs text-muted-foreground">
-            {editPaid} paga(s) mantida(s). Parcelas restantes:{" "}
+            {editPaid} paga(s) ou vencida(s) mantida(s). Parcelas restantes:{" "}
             {Math.max((Number(editCount) || 0) - editPaid, 0)}x de{" "}
             {formatCurrency(editAnalysis.installmentValue ?? 0)}.
           </p>

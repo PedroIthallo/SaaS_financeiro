@@ -76,3 +76,11 @@ export function analyzeInstallments(input: {
     monthlyRatePct: rate === null ? null : rate * 100,
   };
 }
+
+/** Parcela quitada: marcada como paga ou com vencimento até hoje (aaaa-mm-dd). */
+export function isInstallmentSettled(
+  tx: { paid: boolean; date: string },
+  todayIso: string,
+): boolean {
+  return tx.paid || tx.date <= todayIso;
+}
