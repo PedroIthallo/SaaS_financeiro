@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, Layers, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { CurrencyInput } from "@/components/ui-kit/currency-input";
@@ -9,8 +9,10 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
 import { StatCard } from "@/components/ui-kit/stat-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -26,8 +28,12 @@ import {
 import { qk, useInstallmentPlans } from "@/lib/api/queries";
 import { useFinanceData } from "@/lib/api/use-finance-data";
 import { formatDate, isoDate } from "@/lib/finance/dates";
-import { analyzeInstallments, isInstallmentSettled } from "@/lib/finance/installments";
-import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
+import {
+  analyzeInstallments,
+  isInstallmentSettled,
+  summarizePlan,
+} from "@/lib/finance/installments";
+import { formatCurrency, formatPercent, parseAmountInput, toCents } from "@/lib/finance/money";
 import type { InstallmentPlan } from "@/lib/finance/types";
 
 export const Route = createFileRoute("/_authenticated/parcelamentos")({
@@ -90,6 +96,34 @@ function InstallmentsPage() {
     total: parseAmountInput(total),
     count: Number(count),
   });
+  const todayIso = isoDate(new Date());
+  const summaries = (plans.data ?? [])
+    .map((plan) => ({
+      plan,
+      info: summarizePlan(
+        data.transactions.filter((t) => t.installment_plan_id === plan.id),
+        Number(plan.total_amount),
+        plan.installments_count,
+        todayIso,
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.info.done) - Number(b.info.done) ||
+        (a.info.next?.date ?? "9999").localeCompare(b.info.next?.date ?? "9999"),
+    );
+  const active = summaries.filter((row) => !row.info.done);
+  const totalPaid = summaries.reduce((acc, row) => acc + toCents(row.info.paid), 0) / 100;
+  const totalRemaining = summaries.reduce((acc, row) => acc + toCents(row.info.remaining), 0) / 100;
+  const monthlyCommitment =
+    active.reduce((acc, row) => acc + toCents(row.info.next?.amount ?? 0), 0) / 100;
+  const nextDue = active
+    .map((row) => row.info.next)
+    .filter((next): next is NonNullable<typeof next> => next !== null)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const categoryName = (id: string | null) => data.categories.find((c) => c.id === id)?.name;
+  const cardName = (id: string | null) => data.cards.find((c) => c.id === id)?.name;
+
   const editAnalysis = analyzeInstallments({
     installment: parseAmountInput(editInstallment),
     total: 0,
@@ -236,17 +270,40 @@ function InstallmentsPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          loading={data.loading}
-          label="Parcelas futuras"
-          value={data.upcomingInstallments}
-          tone="negative"
+          loading={data.loading || plans.isLoading}
+          label="Total pago até agora"
+          value={totalPaid}
+          icon={CheckCircle2}
+          tone="positive"
+          hint={`${summaries.reduce((acc, row) => acc + row.info.paidCount, 0)} parcelas pagas`}
         />
         <StatCard
-          loading={data.loading}
+          loading={data.loading || plans.isLoading}
+          label="Restante a pagar"
+          value={totalRemaining}
+          icon={Wallet}
+          tone="negative"
+          hint={`${summaries.reduce((acc, row) => acc + row.info.remainingCount, 0)} parcelas em aberto`}
+        />
+        <StatCard
+          loading={data.loading || plans.isLoading}
+          label="Compromisso mensal"
+          value={monthlyCommitment}
+          icon={CalendarClock}
+          hint={
+            nextDue
+              ? `Próximo vencimento: ${formatDate(nextDue.date)} · ${formatCurrency(nextDue.amount)}`
+              : "Nenhuma parcela em aberto"
+          }
+        />
+        <StatCard
+          loading={data.loading || plans.isLoading}
           label="Planos ativos"
-          value={`${plans.data?.length ?? 0}`}
+          value={`${active.length} de ${summaries.length}`}
+          icon={Layers}
+          hint={`Total dos planos: ${formatCurrency(totalPaid + totalRemaining)}`}
         />
       </div>
 
@@ -261,27 +318,24 @@ function InstallmentsPage() {
           />
         ) : (
           <ul className="divide-y divide-border">
-            {(plans.data ?? []).map((plan) => {
-              const paidCount = data.transactions.filter(
-                (t) =>
-                  t.installment_plan_id === plan.id && isInstallmentSettled(t, isoDate(new Date())),
-              ).length;
-              return (
-                <li
-                  key={plan.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div>
-                    <p className="font-medium">{plan.description}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {plan.installments_count}x · início {formatDate(plan.first_due_date)} ·{" "}
-                      {paidCount}/{plan.installments_count} pagas
-                    </p>
+            {summaries.map(({ plan, info }) => (
+              <li key={plan.id} className="space-y-4 py-5 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <p className="truncate font-medium">{plan.description}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={info.done ? "success" : "info"}>
+                        {info.done ? "Quitado" : "Em andamento"}
+                      </Badge>
+                      {categoryName(plan.category_id) ? (
+                        <Badge variant="muted">{categoryName(plan.category_id)}</Badge>
+                      ) : null}
+                      {cardName(plan.card_id) ? (
+                        <Badge variant="muted">{cardName(plan.card_id)}</Badge>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-numeric font-semibold">
-                      {formatCurrency(plan.total_amount)}
-                    </span>
+                  <div className="flex items-center gap-1">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -292,7 +346,7 @@ function InstallmentsPage() {
                     </Button>
                     <ConfirmDialog
                       title={`Excluir "${plan.description}"?`}
-                      description={`As ${plan.installments_count} parcelas lançadas deste parcelamento, inclusive as já pagas, também serão excluídas. Essa ação não pode ser desfeita.`}
+                      description={`As ${info.count} parcelas lançadas deste parcelamento, inclusive as já pagas, também serão excluídas. Essa ação não pode ser desfeita.`}
                       onConfirm={() => removePlan.mutate(plan.id)}
                       trigger={
                         <Button
@@ -305,9 +359,43 @@ function InstallmentsPage() {
                       }
                     />
                   </div>
-                </li>
-              );
-            })}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>
+                      {info.paidCount} de {info.count} parcelas pagas
+                    </span>
+                    <span className="text-numeric">{formatPercent(info.percent)}</span>
+                  </div>
+                  <Progress
+                    value={info.percent}
+                    aria-label={`${info.paidCount} de ${info.count} parcelas pagas`}
+                  />
+                </div>
+
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+                  {[
+                    ["Valor da parcela", formatCurrency(info.installmentValue)],
+                    ["Total pago", formatCurrency(info.paid)],
+                    ["Restante", formatCurrency(info.remaining)],
+                    ["Total do plano", formatCurrency(info.total)],
+                    [
+                      "Próxima parcela",
+                      info.next
+                        ? `${info.next.number}/${info.count} · ${formatDate(info.next.date)}`
+                        : "—",
+                    ],
+                    ["Última parcela", info.lastDate ? formatDate(info.lastDate) : "—"],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="text-numeric font-medium">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
           </ul>
         )}
       </Panel>

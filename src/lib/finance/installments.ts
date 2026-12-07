@@ -84,3 +84,64 @@ export function isInstallmentSettled(
 ): boolean {
   return tx.paid || tx.date <= todayIso;
 }
+
+export interface PlanProgress {
+  total: number;
+  paid: number;
+  remaining: number;
+  count: number;
+  paidCount: number;
+  remainingCount: number;
+  percent: number;
+  /** Valor da próxima parcela em aberto (ou da última, se o plano está quitado). */
+  installmentValue: number;
+  next: { number: number; date: string; amount: number } | null;
+  lastDate: string | null;
+  done: boolean;
+}
+
+/** Resume o andamento de um plano a partir das parcelas lançadas. */
+export function summarizePlan(
+  txs: Array<{
+    amount: number | string;
+    date: string;
+    paid: boolean;
+    installment_number: number | null;
+  }>,
+  fallbackTotal: number,
+  fallbackCount: number,
+  todayIso: string,
+): PlanProgress {
+  const sorted = [...txs].sort((a, b) => a.date.localeCompare(b.date));
+  const settled = sorted.filter((t) => isInstallmentSettled(t, todayIso));
+  const open = sorted.filter((t) => !isInstallmentSettled(t, todayIso));
+  const sum = (rows: typeof sorted) => rows.reduce((acc, t) => acc + toCents(t.amount), 0);
+
+  const totalCents = sorted.length > 0 ? sum(sorted) : toCents(fallbackTotal);
+  const paidCents = sum(settled);
+  const first = open[0];
+  const reference = first ?? sorted[sorted.length - 1];
+  const count = sorted.length > 0 ? sorted.length : fallbackCount;
+
+  return {
+    total: totalCents / 100,
+    paid: paidCents / 100,
+    remaining: (totalCents - paidCents) / 100,
+    count,
+    paidCount: settled.length,
+    remainingCount: open.length,
+    percent: totalCents > 0 ? Math.min(100, (paidCents / totalCents) * 100) : 0,
+    installmentValue: reference
+      ? Number(reference.amount)
+      : fallbackTotal / Math.max(fallbackCount, 1),
+    next: first
+      ? {
+          number: first.installment_number ?? settled.length + 1,
+          date: first.date,
+          amount: Number(first.amount),
+        }
+      : null,
+    lastDate: sorted.length > 0 ? (sorted[sorted.length - 1]?.date ?? null) : null,
+    done: sorted.length > 0 && open.length === 0,
+  };
+}
