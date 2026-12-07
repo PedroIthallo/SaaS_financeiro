@@ -4,6 +4,7 @@ import { convertToModelMessages, streamText, tool, stepCountIs, type UIMessage }
 import { z } from "zod";
 
 import { aiConfig } from "@/lib/ai/provider.server";
+import { buildProposal, proposalInput } from "@/lib/ai/propose-entry.server";
 import {
   buildFinanceSnapshot,
   createUserClient,
@@ -16,6 +17,14 @@ Fale sempre em português do Brasil, com tom acolhedor, direto e prático. Valor
 Use a ferramenta "dados_financeiros" sempre que a pergunta envolver os números do usuário
 (saldos, gastos, categorias, cartões, metas, orçamento, investimentos, sobra do mês, dívidas).
 Pode chamá-la mais de uma vez para comparar meses diferentes.
+
+Lançamentos por texto livre: quando o usuário descrever um gasto, receita ou transferência
+(ex.: "uber 23,50 ontem no cartão", "recebi 3000 de salário"), chame a ferramenta "propor_lancamento"
+com os dados interpretados. Use a categoria do usuário que melhor se encaixa; se não souber a conta
+ou o cartão, deixe null. Nunca diga que o lançamento foi salvo: a ferramenta só monta uma proposta e
+o usuário confirma no cartão que aparece na tela. Depois de chamá-la, responda em uma frase curta
+(ex.: "Montei o lançamento, confira e confirme abaixo."). Se o valor estiver ambíguo, pergunte antes.
+Vários lançamentos na mesma mensagem: chame a ferramenta uma vez para cada um.
 
 Ao responder:
 - comece pela resposta ou pelo número que importa;
@@ -50,12 +59,22 @@ export const Route = createFileRoute("/api/chat")({
 
         const provider = createOpenAI({ baseURL: ai.baseURL, apiKey: ai.apiKey });
 
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+          new Date(),
+        );
+
         const result = streamText({
           model: provider.chat(ai.chatModel),
-          system: SYSTEM,
+          system: `${SYSTEM}\n\nHoje é ${today} (fuso America/Sao_Paulo).`,
           messages: await convertToModelMessages(messages as UIMessage[]),
           stopWhen: stepCountIs(10),
           tools: {
+            propor_lancamento: tool({
+              description:
+                "Monta a PROPOSTA de um lançamento (receita, despesa ou transferência) a partir do que o usuário escreveu. Não grava nada: o usuário confirma na tela.",
+              inputSchema: proposalInput,
+              execute: async (input) => buildProposal(supabase, input, today),
+            }),
             dados_financeiros: tool({
               description:
                 "Retorna o retrato financeiro do usuário em um mês: receitas, despesas, saldo por conta, gastos por categoria, cartões, orçamentos, metas, investimentos, recorrentes e os lançamentos do mês.",

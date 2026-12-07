@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { FloatingAssistant } from "@/components/assistant/floating-assistant";
 import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
@@ -332,6 +333,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+
+      <FloatingAssistant />
 
       {/* Navegação inferior (celular/tablet) */}
       <nav
