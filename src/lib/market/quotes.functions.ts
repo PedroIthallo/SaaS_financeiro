@@ -179,3 +179,43 @@ export const getQuotes = createServerFn({ method: "GET" })
     });
     return out;
   });
+
+export type SymbolSuggestion = {
+  symbol: string;
+  name: string;
+  kind: "Ação" | "FII / ETF" | "Cripto";
+};
+
+/** Sugestões de ativos (B3 e cripto) a partir do que o usuário digita. */
+export const searchSymbols = createServerFn({ method: "GET" })
+  .inputValidator((input) => z.object({ q: z.string().trim().min(2).max(40) }).parse(input))
+  .handler(async ({ data }): Promise<SymbolSuggestion[]> => {
+    const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
+      data.q,
+    )}&quotesCount=15&newsCount=0&lang=pt-BR&region=BR`;
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!res.ok) return [];
+    const json = asRecord(await res.json());
+    const quotes = (json["quotes"] as unknown[] | undefined) ?? [];
+
+    const out: SymbolSuggestion[] = [];
+    for (const raw of quotes) {
+      const item = asRecord(raw);
+      const symbol = text(item["symbol"]);
+      const type = text(item["quoteType"]);
+      if (!symbol || !type) continue;
+      const name = text(item["longname"]) ?? text(item["shortname"]) ?? symbol;
+      if (symbol.endsWith(".SA") && (type === "EQUITY" || type === "ETF")) {
+        const code = symbol.replace(".SA", "");
+        if (/\d[FQ]$/.test(code)) continue; // lote fracionário e variantes
+        out.push({
+          symbol,
+          name,
+          kind: type === "ETF" || /11$/.test(code) ? "FII / ETF" : "Ação",
+        });
+      } else if (type === "CRYPTOCURRENCY" && symbol.endsWith("-USD")) {
+        out.push({ symbol, name: name.replace(/\s+USD$/, ""), kind: "Cripto" });
+      }
+    }
+    return out.slice(0, 8);
+  });

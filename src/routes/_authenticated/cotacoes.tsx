@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Pause, Play, RefreshCw, Search, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeft, Pause, Play, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -13,12 +13,12 @@ import {
   YAxis,
 } from "recharts";
 
+import { SymbolSearch } from "@/components/finance/symbol-search";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { StatCard } from "@/components/ui-kit/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFinanceData } from "@/lib/api/use-finance-data";
 import { formatCurrency } from "@/lib/finance/money";
@@ -127,7 +127,6 @@ function QuotesPage() {
   const symbols = useMemo(() => [...new Set(rows.map((r) => r.symbol))], [rows]);
 
   const [symbol, setSymbol] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
   const [range, setRange] = useState<Range>("1d");
   const [live, setLive] = useState(true);
   const fetchQuote = useServerFn(getQuote);
@@ -317,23 +316,11 @@ function QuotesPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,26rem)_1fr]">
         <Panel title="Minha carteira">
-          <form
-            className="mb-3 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (search.trim()) setSymbol(normalizeSearch(search));
-            }}
-          >
-            <Input
-              placeholder="Buscar outro ativo (ex.: BBDC4)"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar ativo pelo código"
-            />
-            <Button type="submit" size="icon" aria-label="Buscar">
-              <Search className="size-4" />
-            </Button>
-          </form>
+          <SymbolSearch
+            owned={new Set(symbols)}
+            onSelect={setSymbol}
+            onSubmitRaw={(typed) => setSymbol(normalizeSearch(typed))}
+          />
 
           {data.loading ? (
             <div className="space-y-2">
