@@ -3,12 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, tool, stepCountIs, type UIMessage } from "ai";
 import { z } from "zod";
 
-import {
-  createLovableAiGatewayRunIdFetch,
-  getLovableAiGatewayResponseHeaders,
-  getLovableAiGatewayRunId,
-  withLovableAiGatewayRunIdHeader,
-} from "@/lib/ai-gateway.server";
+import { aiConfig } from "@/lib/ai/provider.server";
 import {
   buildFinanceSnapshot,
   createUserClient,
@@ -41,10 +36,11 @@ export const Route = createFileRoute("/api/chat")({
         if (!token) return new Response("Não autenticado", { status: 401 });
 
         const { messages } = (await request.json()) as ChatRequestBody;
-        if (!Array.isArray(messages)) return new Response("Mensagens obrigatórias", { status: 400 });
+        if (!Array.isArray(messages))
+          return new Response("Mensagens obrigatórias", { status: 400 });
 
-        const key = process.env["LOVABLE_API_KEY"];
-        if (!key) return new Response("Assistente indisponível", { status: 500 });
+        const ai = aiConfig();
+        if (!ai.apiKey) return new Response("Assistente indisponível", { status: 500 });
 
         const supabase = createUserClient(token);
         const { data: claims, error: claimsError } = await supabase.auth.getClaims(token);
@@ -52,20 +48,13 @@ export const Route = createFileRoute("/api/chat")({
           return new Response("Sessão expirada", { status: 401 });
         }
 
-        const initialRunId = getLovableAiGatewayRunId(request);
-        const runIdFetch = createLovableAiGatewayRunIdFetch(initialRunId);
-        const lovable = createOpenAI({
-          baseURL: "https://ai.gateway.lovable.dev/v1",
-          apiKey: key,
-          headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-          fetch: runIdFetch.fetch,
-        });
+        const provider = createOpenAI({ baseURL: ai.baseURL, apiKey: ai.apiKey });
 
         const result = streamText({
-          model: lovable.responses("openai/gpt-6-astra"),
+          model: provider.chat(ai.chatModel),
           system: SYSTEM,
           messages: await convertToModelMessages(messages as UIMessage[]),
-          stopWhen: stepCountIs(50),
+          stopWhen: stepCountIs(10),
           tools: {
             dados_financeiros: tool({
               description:
@@ -82,27 +71,9 @@ export const Route = createFileRoute("/api/chat")({
               },
             }),
           },
-          providerOptions: {
-            openai: {
-              store: false,
-              include: ["reasoning.encrypted_content"],
-              forceReasoning: true,
-              reasoningEffort: "low",
-              reasoningSummary: "auto",
-            },
-          },
         });
 
-        return withLovableAiGatewayRunIdHeader(
-          result.toUIMessageStreamResponse({
-            originalMessages: messages as UIMessage[],
-            sendReasoning: true,
-            headers: getLovableAiGatewayResponseHeaders(undefined, {
-              ...(initialRunId ? { "X-Lovable-AIG-Run-ID": initialRunId } : {}),
-            }),
-          }),
-          runIdFetch,
-        );
+        return result.toUIMessageStreamResponse({ originalMessages: messages as UIMessage[] });
       },
     },
   },

@@ -56,8 +56,12 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
   const [categories, accounts, cards, goals, budgets, investments, recurring, monthTx, allTx] =
     await Promise.all([
       supabase.from("categories").select("id,name,kind,parent_id"),
-      supabase.from("accounts").select("id,name,type,institution,initial_balance,is_savings,archived"),
-      supabase.from("cards").select("id,name,institution,credit_limit,closing_day,due_day,archived"),
+      supabase
+        .from("accounts")
+        .select("id,name,type,institution,initial_balance,is_savings,archived"),
+      supabase
+        .from("cards")
+        .select("id,name,institution,credit_limit,closing_day,due_day,archived"),
       supabase.from("goals").select("id,name,target_amount,current_amount,deadline,status"),
       supabase.from("budgets").select("category_id,limit_amount,month").eq("month", `${month}-01`),
       supabase.from("investments").select("id,name,type,quantity,avg_price,current_price"),

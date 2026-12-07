@@ -28,8 +28,9 @@ description é curta, ex. "Energia - Equatorial".`;
 export const scanBill = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data }): Promise<BillScanResult> => {
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("Leitura automática indisponível no momento.");
+    const { aiConfig } = await import("./provider.server");
+    const ai = aiConfig();
+    if (!ai.apiKey) throw new Error("Leitura automática indisponível no momento.");
 
     const isImage = data.mimeType.startsWith("image/");
     const content = isImage
@@ -45,14 +46,14 @@ export const scanBill = createServerFn({ method: "POST" })
           },
         ];
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(`${ai.baseURL}/chat/completions`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${ai.apiKey}`,
       },
       body: JSON.stringify({
-        model: "google/gemini-3.8-flash",
+        model: ai.visionModel,
         messages: [
           { role: "system", content: SYSTEM },
           { role: "user", content },
@@ -63,10 +64,10 @@ export const scanBill = createServerFn({ method: "POST" })
     if (!response.ok) {
       const body = await response.text();
       if (response.status === 429) throw new Error("Muitas leituras seguidas. Tente em instantes.");
+      if (response.status === 401 || response.status === 403)
+        throw new Error("Chave de IA inválida ou sem permissão. Verifique OPENAI_API_KEY.");
       if (response.status === 402)
         throw new Error("Créditos de IA esgotados. Adicione créditos para continuar.");
-      if (response.status === 403)
-        throw new Error("Leitura automática bloqueada nas configurações do espaço.");
       console.error("bill scan failed", response.status, body);
       throw new Error("Não foi possível ler o arquivo. Tente outra foto ou preencha manualmente.");
     }

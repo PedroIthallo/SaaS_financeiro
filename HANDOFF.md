@@ -11,8 +11,8 @@ Aplicação web de controle financeiro pessoal e familiar.
 - **Estilo:** Tailwind CSS v4 (via `@tailwindcss/vite`), tokens semânticos em `src/styles.css`, componentes shadcn/ui em `src/components/ui`
 - **Dados no cliente:** TanStack Query (`@tanstack/react-query`)
 - **Gráficos:** Recharts
-- **Backend:** Lovable Cloud (Postgres + Auth + Storage), acessado pelo Supabase JS
-- **IA:** Lovable AI Gateway (`https://ai.gateway.lovable.dev/v1`)
+- **Backend:** Supabase (Postgres + Auth + Storage) próprio, acessado pelo Supabase JS
+- **IA:** API compatível com OpenAI, configurada por variáveis de ambiente (`src/lib/ai/provider.server.ts`)
 - **Testes/lint:** ESLint + Prettier; `drizzle-kit` para o schema
 
 ## Como rodar
@@ -30,8 +30,7 @@ Variáveis de ambiente necessárias (`.env`):
 | --- | --- |
 | `SUPABASE_URL` | URL do backend |
 | `SUPABASE_PUBLISHABLE_KEY` | chave pública do backend |
-| `SUPABASE_PROJECT_ID` | id do projeto |
-| `LOVABLE_API_KEY` | chave do Lovable AI Gateway (só no servidor) |
+| `OPENAI_API_KEY` | chave do provedor de IA (só no servidor); opcionais: `OPENAI_BASE_URL`, `AI_CHAT_MODEL`, `AI_VISION_MODEL` |
 
 As variáveis lidas no navegador precisam do prefixo `VITE_`; as sem prefixo são somente servidor.
 
@@ -62,7 +61,7 @@ src/
     ai/                   # snapshot financeiro e leitura de contas (servidor)
     market/               # cotações ao vivo
     export/               # CSV, Excel, JSON, impressão/PDF
-  integrations/supabase/  # clientes gerados (não editar)
+  integrations/supabase/  # clientes do Supabase (cliente, servidor, middleware, tipos)
 drizzle/migrations/       # migração das tabelas do assistente
 supabase/migrations/      # migração do schema financeiro + RLS
 ```
@@ -72,8 +71,8 @@ supabase/migrations/      # migração do schema financeiro + RLS
 - **Dinheiro:** o banco guarda `NUMERIC` em reais. Em JavaScript, conversione com `toCents`/`fromCents` (`src/lib/finance/money.ts`) e use `parseAmountInput` na entrada de formulário. Nunca some floats à mão.
 - **Acesso:** toda tabela tem RLS por `user_id`. Novas tabelas precisam de política, senão ficam ilegíveis.
 - **Server functions:** lógica interna usa `createServerFn` (`@tanstack/react-start`); chamadas externas/webhooks usam rotas em `src/routes/api/` (`api/public/*` dispensa login, então valide o chamador dentro do handler).
-- **Arquivos gerados — não editar:** `src/routeTree.gen.ts`, `src/integrations/supabase/*`, `.env`.
-- **IA:** o chat usa o modelo `openai/gpt-6-astra`; a leitura de contas usa `google/gemini-3.8-flash`. Ambos pelo Lovable AI Gateway com `LOVABLE_API_KEY`.
+- **Arquivo gerado — não editar à mão:** `src/routeTree.gen.ts`. `src/integrations/supabase/types.ts` deve ser regenerado com `supabase gen types typescript` quando o schema mudar. `.env` nunca é versionado (use `.env.example`).
+- **IA:** o chat usa `AI_CHAT_MODEL` (padrão `gpt-4.1-mini`); a leitura de contas usa `AI_VISION_MODEL` (padrão `gpt-4o-mini`), ambos via `OPENAI_API_KEY`.
 - **Cotações:** `src/lib/market/quotes.functions.ts` busca preço e histórico; o nome do ativo precisa ser o código da bolsa (ex.: `BBDC4`, `PETR4`) ou o ticker de cripto (ex.: `BTC`).
 
 ## Estado atual

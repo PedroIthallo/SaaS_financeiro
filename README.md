@@ -1,29 +1,29 @@
-# Welcome to your Lovable project
+# SaasFin
 
-This project was built with [Lovable](https://lovable.dev).
+Aplicação web de controle financeiro pessoal e familiar (nome provisório).
 
-## Build with Lovable
-
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Rodar localmente
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install            # ou npm install
+cp .env.example .env   # preencha com as chaves do seu projeto Supabase
+bun run dev            # http://localhost:8080
 ```
 
-## Built with
+Scripts: `dev`, `build`, `preview`, `typecheck`, `lint`, `format`.
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+## Banco de dados (Supabase)
+
+1. Crie um projeto em https://supabase.com.
+2. Aplique, em ordem, os arquivos de `supabase/migrations/*.sql` (SQL Editor ou `supabase db push`)
+   e depois `drizzle/migrations/0000_create_assistant_threads.sql`.
+3. Em Authentication → URL Configuration, informe a URL do site e as URLs de redirecionamento.
+4. (Opcional) Login com Google: Authentication → Providers → Google, com o Client ID/Secret do Google Cloud.
+
+## Deploy na Vercel
+
+1. Importe o repositório na Vercel (framework: TanStack Start / Nitro; o preset `vercel` é automático).
+2. Em Settings → Environment Variables, cadastre as variáveis de `.env.example`.
+3. Cada push na branch `main` publica uma nova versão.
+
+Para outros destinos use `NITRO_PRESET` (ex.: `node-server`, `cloudflare-module`).
