@@ -34,7 +34,10 @@ export function splitInstallments(total: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => fromCents(base + (i < rest ? 1 : 0)));
 }
 
-export function formatCurrency(value: number | string | null | undefined, currency = "BRL"): string {
+export function formatCurrency(
+  value: number | string | null | undefined,
+  currency = "BRL",
+): string {
   const n = typeof value === "string" ? Number(value) : (value ?? 0);
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",

@@ -92,7 +92,10 @@ export function useInstallmentPlans() {
   return useQuery({
     queryKey: qk.plans,
     queryFn: () =>
-      selectAll<InstallmentPlan>("installment_plans", { column: "first_due_date", ascending: false }),
+      selectAll<InstallmentPlan>("installment_plans", {
+        column: "first_due_date",
+        ascending: false,
+      }),
   });
 }
 

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { addMonths, isoDate, parseISO } from "@/lib/finance/dates";
-import { splitInstallments } from "@/lib/finance/money";
+import { fromCents, splitInstallments, toCents } from "@/lib/finance/money";
 import type { Tables } from "@/lib/finance/types";
 
 type TableName = keyof Tables;
@@ -72,6 +72,8 @@ export function useDeleteRow<T extends TableName>(
 export interface InstallmentPlanInput {
   description: string;
   total_amount: number;
+  /** Valor fixo de cada parcela; quando ausente, o total é dividido igualmente. */
+  installment_value?: number | null;
   installments_count: number;
   first_due_date: string;
   category_id: string | null;
@@ -88,14 +90,17 @@ export function useCreateInstallmentPlan() {
   return useMutation({
     mutationFn: async (input: InstallmentPlanInput) => {
       const userId = await currentUserId();
+      const { installment_value: fixedValue, ...planFields } = input;
       const { data: plan, error } = await supabase
         .from("installment_plans")
-        .insert({ ...input, user_id: userId })
+        .insert({ ...planFields, user_id: userId })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
 
-      const amounts = splitInstallments(input.total_amount, input.installments_count);
+      const amounts = fixedValue
+        ? Array.from({ length: input.installments_count }, () => fixedValue)
+        : splitInstallments(input.total_amount, input.installments_count);
       const firstDue = parseISO(input.first_due_date);
       const rows = amounts.map((amount, index) => ({
         user_id: userId,
@@ -121,6 +126,130 @@ export function useCreateInstallmentPlan() {
       queryClient.invalidateQueries({ queryKey: ["installment_plans"] });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       toast.success("Parcelamento criado");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+}
+
+export interface UpdateInstallmentPlanInput {
+  id: string;
+  description: string;
+  category_id: string | null;
+  card_id: string | null;
+  /** Novo valor das parcelas ainda não pagas. */
+  installment_value: number;
+  installments_count: number;
+}
+
+/**
+ * Edits an installment plan. Paid installments are kept as they are (only
+ * label, category and card follow the plan); the unpaid ones are recreated with
+ * the new value and count, so the schedule always matches the plan.
+ */
+export function useUpdateInstallmentPlan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: UpdateInstallmentPlanInput) => {
+      const userId = await currentUserId();
+      const count = Math.trunc(input.installments_count);
+      if (count < 1 || count > 360) throw new Error("Informe um número de parcelas válido.");
+      if (!(input.installment_value > 0)) throw new Error("Informe o valor da parcela.");
+
+      const { data: plan, error: planError } = await supabase
+        .from("installment_plans")
+        .select("id,first_due_date")
+        .eq("id", input.id)
+        .single();
+      if (planError) throw new Error(planError.message);
+
+      const { data: txs, error: txError } = await supabase
+        .from("transactions")
+        .select("id,paid,amount,installment_number")
+        .eq("installment_plan_id", input.id);
+      if (txError) throw new Error(txError.message);
+
+      const paid = (txs ?? []).filter((t) => t.paid);
+      const unpaid = (txs ?? []).filter((t) => !t.paid);
+      const paidNumbers = new Set(paid.map((t) => t.installment_number ?? 0));
+      const highestPaid = Math.max(0, ...paidNumbers);
+      if (count < highestPaid) {
+        throw new Error(
+          `Já existem parcelas pagas até a ${highestPaid}ª. Use ao menos ${highestPaid}.`,
+        );
+      }
+
+      const method = input.card_id ? ("CREDIT" as const) : ("BOLETO" as const);
+
+      if (unpaid.length > 0) {
+        const { error } = await supabase
+          .from("transactions")
+          .delete()
+          .in(
+            "id",
+            unpaid.map((t) => t.id),
+          );
+        if (error) throw new Error(error.message);
+      }
+
+      const firstDue = parseISO(plan.first_due_date);
+      const rows = [];
+      for (let number = 1; number <= count; number += 1) {
+        if (paidNumbers.has(number)) continue;
+        rows.push({
+          user_id: userId,
+          kind: "EXPENSE" as const,
+          nature: "ONE_TIME" as const,
+          description: `${input.description} (${number}/${count})`,
+          amount: input.installment_value,
+          date: isoDate(addMonths(firstDue, number - 1)),
+          category_id: input.category_id,
+          card_id: input.card_id,
+          payment_method: method,
+          installment_plan_id: input.id,
+          installment_number: number,
+          installments_total: count,
+          paid: false,
+        });
+      }
+      if (rows.length > 0) {
+        const { error } = await supabase.from("transactions").insert(rows);
+        if (error) throw new Error(error.message);
+      }
+
+      await Promise.all(
+        paid.map(async (t) => {
+          const { error } = await supabase
+            .from("transactions")
+            .update({
+              description: `${input.description} (${t.installment_number}/${count})`,
+              category_id: input.category_id,
+              card_id: input.card_id,
+              payment_method: method,
+              installments_total: count,
+            })
+            .eq("id", t.id);
+          if (error) throw new Error(error.message);
+        }),
+      );
+
+      const paidCents = paid.reduce((sum, t) => sum + toCents(t.amount), 0);
+      const total = fromCents(paidCents + toCents(input.installment_value) * rows.length);
+      const { error } = await supabase
+        .from("installment_plans")
+        .update({
+          description: input.description,
+          category_id: input.category_id,
+          card_id: input.card_id,
+          installments_count: count,
+          total_amount: total,
+        })
+        .eq("id", input.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["installment_plans"] });
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      toast.success("Parcelamento atualizado");
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -166,11 +295,7 @@ export function useGenerateRecurring() {
             ? new Date(base.getTime() + i * 7 * 24 * 60 * 60 * 1000)
             : addMonths(base, i * stepMonths);
         if (rule.day_of_month && stepMonths > 0) {
-          const last = new Date(
-            occurrence.getFullYear(),
-            occurrence.getMonth() + 1,
-            0,
-          ).getDate();
+          const last = new Date(occurrence.getFullYear(), occurrence.getMonth() + 1, 0).getDate();
           occurrence.setDate(Math.min(rule.day_of_month, last));
         }
         const date = isoDate(occurrence);

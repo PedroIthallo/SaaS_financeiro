@@ -15,7 +15,12 @@ export const getQuote = createServerFn({ method: "GET" })
   .inputValidator((input) =>
     z
       .object({
-        symbol: z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9.\-^=]+$/),
+        symbol: z
+          .string()
+          .trim()
+          .min(1)
+          .max(20)
+          .regex(/^[A-Za-z0-9.\-^=]+$/),
         range: z.enum(["1d", "5d", "1mo", "6mo", "1y"]).default("1d"),
       })
       .parse(input),

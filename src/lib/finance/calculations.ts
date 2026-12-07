@@ -167,8 +167,7 @@ export function budgetStatus(
   categories: Category[],
 ): BudgetStatus[] {
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const childrenOf = (id: string) =>
-    categories.filter((c) => c.parent_id === id).map((c) => c.id);
+  const childrenOf = (id: string) => categories.filter((c) => c.parent_id === id).map((c) => c.id);
 
   return budgets
     .map((budget) => {

@@ -58,12 +58,20 @@ export function useFinanceData(reference: Date) {
 
     const summary = summarizeCashflow(txMonth);
     const previousSummary = summarizeCashflow(txPrev);
-    const monthBudgets = (budgets.data ?? []).filter((b) => b.month.slice(0, 7) === period.from.slice(0, 7));
+    const monthBudgets = (budgets.data ?? []).filter(
+      (b) => b.month.slice(0, 7) === period.from.slice(0, 7),
+    );
 
     const usages = cardList.map((card) => cardUsage(card, txAll, period));
     const budgetList = budgetStatus(monthBudgets, txMonth, cats);
     const goalList = (goals.data ?? []).map(goalProgress);
-    const worth = netWorth({ accounts: accs, transactions: txAll, investments: invs, cards: cardList, period });
+    const worth = netWorth({
+      accounts: accs,
+      transactions: txAll,
+      investments: invs,
+      cards: cardList,
+      period,
+    });
 
     const recurringMonthly = sumMoney(
       (recurring.data ?? [])
