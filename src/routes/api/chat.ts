@@ -34,6 +34,25 @@ Ao responder:
 - nunca invente valores: só use o que vier da ferramenta;
 - não prometa rentabilidade nem recomende produtos específicos de investimento; explique conceitos e trade-offs.`;
 
+/** Converts provider failures into messages the user can act on (the SDK hides them by default). */
+function friendlyAiError(error: unknown): string {
+  const text = String((error as { message?: string } | null)?.message ?? error ?? "");
+  console.error("[api/chat]", text);
+  if (/no credits|insufficient_quota|billing|exceeded your current quota/i.test(text)) {
+    return "O assistente está sem créditos na conta de IA. Adicione saldo no provedor da chave e tente de novo.";
+  }
+  if (/invalid_api_key|incorrect api key|unauthorized|401/i.test(text)) {
+    return "A chave de IA configurada é inválida. Confira a OPENAI_API_KEY.";
+  }
+  if (/rate limit|429/i.test(text)) {
+    return "Muitas solicitações em pouco tempo. Aguarde alguns segundos e tente de novo.";
+  }
+  if (/model.*(not found|does not exist)|404/i.test(text)) {
+    return "O modelo de IA configurado não está disponível para esta chave.";
+  }
+  return "Não consegui responder agora. Tente novamente em instantes.";
+}
+
 type ChatRequestBody = { messages?: unknown };
 
 export const Route = createFileRoute("/api/chat")({
@@ -68,6 +87,7 @@ export const Route = createFileRoute("/api/chat")({
           system: `${SYSTEM}\n\nHoje é ${today} (fuso America/Sao_Paulo).`,
           messages: await convertToModelMessages(messages as UIMessage[]),
           stopWhen: stepCountIs(10),
+          maxRetries: 1,
           tools: {
             propor_lancamento: tool({
               description:
@@ -92,7 +112,10 @@ export const Route = createFileRoute("/api/chat")({
           },
         });
 
-        return result.toUIMessageStreamResponse({ originalMessages: messages as UIMessage[] });
+        return result.toUIMessageStreamResponse({
+          originalMessages: messages as UIMessage[],
+          onError: friendlyAiError,
+        });
       },
     },
   },
