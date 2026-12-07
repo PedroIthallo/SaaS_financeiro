@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pencil, Plus, Trash2, Target } from "lucide-react";
+import { CalendarClock, CheckCircle2, Pencil, PiggyBank, Plus, Trash2, Target } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
@@ -23,7 +23,8 @@ import {
 import { qk } from "@/lib/api/queries";
 import { useDeleteRow, useUpsertRow } from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
-import { formatDate } from "@/lib/finance/dates";
+import { formatDate, isoDate } from "@/lib/finance/dates";
+import { planGoal } from "@/lib/finance/goals";
 import { formatCurrency, formatPercent, parseAmountInput, sumMoney } from "@/lib/finance/money";
 import { GOAL_STATUS_LABEL, type Goal, type GoalStatus } from "@/lib/finance/types";
 
@@ -55,6 +56,28 @@ function GoalsPage() {
 
   const totalTarget = sumMoney(data.goals.map((g) => g.target_amount as unknown as number));
   const totalCurrent = sumMoney(data.goals.map((g) => g.current_amount as unknown as number));
+
+  const todayIso = isoDate(new Date());
+  const plans = data.goalProgresses.map(({ goal, progress, missing }) => ({
+    goal,
+    progress,
+    missing,
+    plan:
+      goal.status === "ACTIVE"
+        ? planGoal(
+            Number(goal.target_amount),
+            Number(goal.current_amount),
+            goal.deadline ?? null,
+            todayIso,
+          )
+        : null,
+  }));
+  const monthlyNeeded = sumMoney(
+    plans.map((row) => (row.plan?.kind === "plan" ? row.plan.perMonth : 0)),
+  );
+  const monthlyBalance = data.summary.balance;
+  const monthsLabel = (months: number) =>
+    months < 1.5 ? "cerca de 1 mês" : `cerca de ${Math.round(months)} meses`;
 
   function reset() {
     setEditingId(null);
@@ -171,7 +194,7 @@ function GoalsPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard loading={data.loading} label="Total das metas" value={totalTarget} />
         <StatCard loading={data.loading} label="Acumulado" value={totalCurrent} tone="positive" />
         <StatCard
@@ -179,6 +202,18 @@ function GoalsPage() {
           label="Falta"
           value={Math.max(totalTarget - totalCurrent, 0)}
           tone="negative"
+        />
+        <StatCard
+          loading={data.loading}
+          label="Guardar por mês"
+          value={monthlyNeeded}
+          icon={PiggyBank}
+          tone="brand"
+          hint={
+            monthlyNeeded > 0 && monthlyBalance > 0
+              ? `Equivale a ${formatPercent((monthlyNeeded / monthlyBalance) * 100, 0)} da sua sobra deste mês`
+              : "Para cumprir todas as metas ativas com prazo"
+          }
         />
       </div>
 
@@ -195,7 +230,7 @@ function GoalsPage() {
           />
         ) : (
           <ul className="space-y-5">
-            {data.goalProgresses.map(({ goal, progress, missing }) => (
+            {plans.map(({ goal, progress, missing, plan }) => (
               <li key={goal.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -236,6 +271,51 @@ function GoalsPage() {
                 </div>
                 <Progress value={progress} className="mt-2 h-2" />
                 <p className="mt-1 text-xs text-muted-foreground">{formatPercent(progress)}</p>
+
+                {plan?.kind === "plan" ? (
+                  <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <CalendarClock className="size-3.5" aria-hidden />
+                      Para chegar lá até {formatDate(goal.deadline)} ({monthsLabel(plan.months)})
+                    </p>
+                    <dl className="mt-2 grid grid-cols-3 gap-3 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Por mês</dt>
+                        <dd className="text-numeric font-semibold">
+                          {formatCurrency(plan.perMonth)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Por semana</dt>
+                        <dd className="text-numeric font-medium">{formatCurrency(plan.perWeek)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Por dia</dt>
+                        <dd className="text-numeric font-medium">{formatCurrency(plan.perDay)}</dd>
+                      </div>
+                    </dl>
+                    {monthlyBalance > 0 ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {plan.perMonth <= monthlyBalance
+                          ? `Cabe na sua sobra deste mês (${formatCurrency(monthlyBalance)}).`
+                          : `Maior que a sua sobra deste mês (${formatCurrency(monthlyBalance)}): considere ampliar o prazo ou o aporte.`}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : plan?.kind === "no-deadline" ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Defina um prazo para ver quanto guardar por mês.
+                  </p>
+                ) : plan?.kind === "overdue" ? (
+                  <p className="mt-2 text-xs text-destructive">
+                    Prazo vencido há {plan.daysLate} dia(s). Faltam {formatCurrency(plan.missing)}:
+                    edite a meta para definir um novo prazo.
+                  </p>
+                ) : plan?.kind === "reached" ? (
+                  <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success">
+                    <CheckCircle2 className="size-3.5" aria-hidden /> Meta atingida
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
