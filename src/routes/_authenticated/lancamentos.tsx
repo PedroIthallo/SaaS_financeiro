@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { qk } from "@/lib/api/queries";
 import { useDeleteRow, useUpsertRow } from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
+import { accountLabel } from "@/lib/finance/accounts";
 import { formatDate, isoDate } from "@/lib/finance/dates";
 import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
 import {
@@ -291,7 +292,7 @@ function TransactionsPage() {
                       <SelectItem value={NONE}>Nenhuma</SelectItem>
                       {data.accounts.map((a) => (
                         <SelectItem key={a.id} value={a.id}>
-                          {a.name}
+                          {accountLabel(a, data.accounts)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -307,7 +308,7 @@ function TransactionsPage() {
                         <SelectItem value={NONE}>Nenhuma</SelectItem>
                         {data.accounts.map((a) => (
                           <SelectItem key={a.id} value={a.id}>
-                            {a.name}
+                            {accountLabel(a, data.accounts)}
                           </SelectItem>
                         ))}
                       </SelectContent>

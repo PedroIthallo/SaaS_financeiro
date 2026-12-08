@@ -38,6 +38,7 @@ import {
   useUpsertRow,
 } from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
+import { accountLabel } from "@/lib/finance/accounts";
 import { formatDate, isoDate } from "@/lib/finance/dates";
 import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
 import { monthlyEquivalent } from "@/lib/finance/recurrence";
@@ -251,7 +252,7 @@ function RecurringPage() {
                     <SelectItem value={NONE}>Nenhuma</SelectItem>
                     {data.accounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.name}
+                        {accountLabel(a, data.accounts)}
                       </SelectItem>
                     ))}
                   </SelectContent>

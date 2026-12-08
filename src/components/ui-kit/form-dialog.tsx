@@ -28,7 +28,7 @@ export function FormDialog({
 }: {
   trigger?: ReactNode;
   title: string;
-  description?: string;
+  description?: string | undefined;
   children: ReactNode;
   onSubmit: () => boolean | void | Promise<boolean | void>;
   submitLabel?: string;

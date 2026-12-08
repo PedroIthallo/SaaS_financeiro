@@ -1,6 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Pencil,
+  PiggyBank,
+  Plus,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
@@ -8,6 +17,7 @@ import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
 import { StatCard } from "@/components/ui-kit/stat-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -22,7 +32,9 @@ import { qk } from "@/lib/api/queries";
 import { useDeleteRow, useUpsertRow } from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
 import { accountBalance, unlinkedBalance } from "@/lib/finance/calculations";
-import { formatCurrency, parseAmountInput } from "@/lib/finance/money";
+import { INSTITUTION_SUGGESTIONS, groupAccounts } from "@/lib/finance/accounts";
+import { isoDate } from "@/lib/finance/dates";
+import { formatCurrency, parseAmountInput, roundMoney, sumMoney } from "@/lib/finance/money";
 import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from "@/lib/finance/types";
 
 export const Route = createFileRoute("/_authenticated/contas")({
@@ -49,6 +61,28 @@ function AccountsPage() {
   const [type, setType] = useState<AccountType>("CHECKING");
   const [initial, setInitial] = useState("0");
   const [isSavings, setIsSavings] = useState(false);
+  const [mode, setMode] = useState<"ACCOUNT" | "VAULT">("ACCOUNT");
+  const [parentId, setParentId] = useState("");
+
+  const transfer = useUpsertRow("transactions", [qk.transactions]);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveVault, setMoveVault] = useState<Account | null>(null);
+  const [moveDirection, setMoveDirection] = useState<"DEPOSIT" | "WITHDRAW">("DEPOSIT");
+  const [moveAmount, setMoveAmount] = useState("");
+  const [moveDate, setMoveDate] = useState(() => isoDate(new Date()));
+
+  const groups = groupAccounts(data.accounts);
+  const originOptions = data.accounts.filter(
+    (a) => !a.parent_account_id && !a.is_savings && a.id !== editingId,
+  );
+
+  function openMove(vault: Account, direction: "DEPOSIT" | "WITHDRAW") {
+    setMoveVault(vault);
+    setMoveDirection(direction);
+    setMoveAmount("");
+    setMoveDate(isoDate(new Date()));
+    setMoveOpen(true);
+  }
 
   function reset() {
     setEditingId(null);
@@ -57,10 +91,20 @@ function AccountsPage() {
     setType("CHECKING");
     setInitial("0");
     setIsSavings(false);
+    setMode("ACCOUNT");
+    setParentId("");
   }
 
   function openNew() {
     reset();
+    setOpen(true);
+  }
+
+  function openNewVault(parent?: Account) {
+    reset();
+    setMode("VAULT");
+    setParentId(parent?.id ?? originOptions[0]?.id ?? "");
+    setInstitution(parent?.institution ?? "");
     setOpen(true);
   }
 
@@ -71,6 +115,8 @@ function AccountsPage() {
     setType(account.type);
     setInitial(String(account.initial_balance ?? 0));
     setIsSavings(account.is_savings);
+    setMode(account.parent_account_id ? "VAULT" : "ACCOUNT");
+    setParentId(account.parent_account_id ?? "");
     setOpen(true);
   }
 
@@ -81,6 +127,13 @@ function AccountsPage() {
         description="Saldo por conta calculado a partir dos lançamentos e transferências."
         actions={
           <>
+            <Button
+              variant="outline"
+              onClick={() => openNewVault()}
+              disabled={originOptions.length === 0}
+            >
+              <PiggyBank aria-hidden /> Novo cofre
+            </Button>
             <Button onClick={openNew}>
               <Plus aria-hidden /> Nova conta
             </Button>
@@ -90,53 +143,131 @@ function AccountsPage() {
                 setOpen(value);
                 if (!value) reset();
               }}
-              title={editingId ? "Editar conta" : "Nova conta"}
+              title={
+                editingId
+                  ? mode === "VAULT"
+                    ? "Editar cofre"
+                    : "Editar conta"
+                  : mode === "VAULT"
+                    ? "Novo cofre"
+                    : "Nova conta"
+              }
+              description={
+                mode === "VAULT"
+                  ? "Cofre é o dinheiro guardado dentro de uma conta, como os cofrinhos do Mercado Pago e as caixinhas do Nubank."
+                  : undefined
+              }
               submitLabel={editingId ? "Salvar alterações" : "Salvar"}
               onSubmit={async () => {
                 if (!name.trim()) return false;
+                if (mode === "VAULT" && !parentId) {
+                  toast.error("Escolha a conta onde fica o cofre.");
+                  return false;
+                }
+                const parent = data.accounts.find((a) => a.id === parentId);
                 await upsert.mutateAsync({
                   ...(editingId ? { id: editingId } : {}),
                   name: name.trim(),
-                  institution: institution.trim() || null,
-                  type,
+                  institution:
+                    mode === "VAULT" ? (parent?.institution ?? null) : institution.trim() || null,
+                  type: mode === "VAULT" ? "OTHER" : type,
                   initial_balance: parseAmountInput(initial),
-                  is_savings: isSavings,
+                  is_savings: mode === "VAULT" ? true : isSavings,
+                  parent_account_id: mode === "VAULT" ? parentId : null,
                 });
                 reset();
                 return true;
               }}
             >
-              <Field label="Nome">
-                <Input value={name} onChange={(e) => setName(e.target.value)} required />
-              </Field>
-              <Field label="Instituição">
-                <Input value={institution} onChange={(e) => setInstitution(e.target.value)} />
-              </Field>
-              <Field label="Tipo">
-                <Select value={type} onValueChange={(v) => setType(v as AccountType)}>
+              <Field label="O que você está cadastrando?">
+                <Select value={mode} onValueChange={(v) => setMode(v as "ACCOUNT" | "VAULT")}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(ACCOUNT_TYPE_LABEL).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="ACCOUNT">Uma conta</SelectItem>
+                    <SelectItem value="VAULT" disabled={originOptions.length === 0}>
+                      Um cofre dentro de uma conta
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Saldo inicial">
+              {mode === "VAULT" ? (
+                <Field label="Conta onde fica o cofre">
+                  <Select value={parentId} onValueChange={setParentId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Escolha a conta" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {originOptions.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name}
+                          {a.institution ? ` · ${a.institution}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              ) : null}
+              <Field label={mode === "VAULT" ? "Nome do cofre" : "Nome"}>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={mode === "VAULT" ? "Ex.: Viagem, Reserva de emergência" : undefined}
+                  required
+                />
+              </Field>
+              {mode === "ACCOUNT" ? (
+                <>
+                  <Field label="Instituição" hint="Escolha da lista ou digite outra.">
+                    <Input
+                      value={institution}
+                      onChange={(e) => setInstitution(e.target.value)}
+                      list="institution-suggestions"
+                      autoComplete="off"
+                    />
+                    <datalist id="institution-suggestions">
+                      {INSTITUTION_SUGGESTIONS.map((item) => (
+                        <option key={item} value={item} />
+                      ))}
+                    </datalist>
+                  </Field>
+                  <Field label="Tipo">
+                    <Select value={type} onValueChange={(v) => setType(v as AccountType)}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(ACCOUNT_TYPE_LABEL).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </>
+              ) : null}
+              <Field
+                label={mode === "VAULT" ? "Valor já guardado no cofre" : "Saldo inicial"}
+                hint={
+                  mode === "VAULT"
+                    ? "Depois, use Guardar e Resgatar para mover dinheiro entre a conta e o cofre."
+                    : undefined
+                }
+              >
                 <Input
                   value={initial}
                   onChange={(e) => setInitial(e.target.value)}
                   inputMode="decimal"
                 />
               </Field>
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                <span className="text-sm">Conta de dinheiro guardado</span>
-                <Switch checked={isSavings} onCheckedChange={setIsSavings} />
-              </div>
+              {mode === "ACCOUNT" ? (
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <span className="text-sm">Conta de dinheiro guardado</span>
+                  <Switch checked={isSavings} onCheckedChange={setIsSavings} />
+                </div>
+              ) : null}
             </FormDialog>
           </>
         }
@@ -185,44 +316,184 @@ function AccountsPage() {
                 </span>
               </li>
             ) : null}
-            {data.accounts.map((account) => (
-              <li key={account.id} className="flex items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="font-medium">{account.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {ACCOUNT_TYPE_LABEL[account.type]}
-                    {account.institution ? ` · ${account.institution}` : ""}
-                    {account.is_savings ? " · guardado" : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-numeric font-semibold">
-                    {formatCurrency(accountBalance(account, data.transactions))}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Editar ${account.name}`}
-                    onClick={() => openEdit(account)}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  <ConfirmDialog
-                    title="Excluir este registro?"
-                    description="Essa ação não pode ser desfeita."
-                    onConfirm={() => remove.mutate(account.id)}
-                    trigger={
-                      <Button variant="ghost" size="icon" aria-label={`Excluir ${account.name}`}>
-                        <Trash2 className="size-4" />
+            {groups.map(({ account, vaults }) => {
+              const own = accountBalance(account, data.transactions);
+              const inVaults = sumMoney(vaults.map((v) => accountBalance(v, data.transactions)));
+              return (
+                <li key={account.id} className="py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{account.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {ACCOUNT_TYPE_LABEL[account.type]}
+                        {account.institution ? ` · ${account.institution}` : ""}
+                        {account.is_savings ? " · guardado" : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 sm:gap-3">
+                      <span className="text-numeric font-semibold">{formatCurrency(own)}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Novo cofre em ${account.name}`}
+                        title="Novo cofre nesta conta"
+                        onClick={() => openNewVault(account)}
+                      >
+                        <PiggyBank className="size-4" />
                       </Button>
-                    }
-                  />
-                </div>
-              </li>
-            ))}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Editar ${account.name}`}
+                        onClick={() => openEdit(account)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <ConfirmDialog
+                        title={`Excluir "${account.name}"?`}
+                        description={
+                          vaults.length > 0
+                            ? "Os cofres dentro dela continuam existindo, mas ficam sem conta de origem. Os lançamentos ligados a ela perdem o vínculo com a conta."
+                            : "Os lançamentos ligados a ela perdem o vínculo com a conta. Essa ação não pode ser desfeita."
+                        }
+                        onConfirm={() => remove.mutate(account.id)}
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Excluir ${account.name}`}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {vaults.length > 0 ? (
+                    <div className="mt-3 ml-3 space-y-1 border-l-2 border-border pl-4">
+                      {vaults.map((vault) => {
+                        const balance = accountBalance(vault, data.transactions);
+                        return (
+                          <div
+                            key={vault.id}
+                            className="flex items-center justify-between gap-3 rounded-lg py-1.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PiggyBank className="size-4 shrink-0 text-brand" aria-hidden />
+                              <span className="truncate text-sm font-medium">{vault.name}</span>
+                              <Badge variant="muted">Cofre</Badge>
+                            </div>
+                            <div className="flex items-center gap-1 sm:gap-2">
+                              <span className="text-numeric text-sm font-semibold">
+                                {formatCurrency(balance)}
+                              </span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8"
+                                onClick={() => openMove(vault, "DEPOSIT")}
+                              >
+                                <ArrowDownToLine aria-hidden /> Guardar
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8"
+                                onClick={() => openMove(vault, "WITHDRAW")}
+                                disabled={balance <= 0}
+                              >
+                                <ArrowUpFromLine aria-hidden /> Resgatar
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Editar ${vault.name}`}
+                                onClick={() => openEdit(vault)}
+                              >
+                                <Pencil className="size-4" />
+                              </Button>
+                              <ConfirmDialog
+                                title={`Excluir o cofre "${vault.name}"?`}
+                                description="Os lançamentos ligados a ele perdem o vínculo com o cofre. Essa ação não pode ser desfeita."
+                                onConfirm={() => remove.mutate(vault.id)}
+                                trigger={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Excluir ${vault.name}`}
+                                  >
+                                    <Trash2 className="size-4" />
+                                  </Button>
+                                }
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <p className="pt-1 text-xs text-muted-foreground">
+                        Na conta {formatCurrency(own)} · Em cofres {formatCurrency(inVaults)} ·
+                        Total {formatCurrency(roundMoney(own + inVaults))}
+                      </p>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Panel>
+
+      <FormDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        title={moveDirection === "DEPOSIT" ? "Guardar no cofre" : "Resgatar do cofre"}
+        description={
+          moveVault
+            ? moveDirection === "DEPOSIT"
+              ? `Move dinheiro da conta para "${moveVault.name}". Vira uma transferência nos lançamentos.`
+              : `Traz dinheiro de "${moveVault.name}" de volta para a conta. Vira uma transferência nos lançamentos.`
+            : undefined
+        }
+        submitLabel={moveDirection === "DEPOSIT" ? "Guardar" : "Resgatar"}
+        onSubmit={async () => {
+          const value = parseAmountInput(moveAmount);
+          if (!moveVault || !moveVault.parent_account_id || value <= 0) return false;
+          if (moveDirection === "WITHDRAW") {
+            const balance = accountBalance(moveVault, data.transactions);
+            if (value > balance) {
+              toast.error(`O cofre tem só ${formatCurrency(balance)}.`);
+              return false;
+            }
+          }
+          const deposit = moveDirection === "DEPOSIT";
+          await transfer.mutateAsync({
+            kind: "TRANSFER",
+            nature: "ONE_TIME",
+            description: `${deposit ? "Guardar em" : "Resgatar de"} ${moveVault.name}`,
+            amount: value,
+            date: moveDate,
+            account_id: deposit ? moveVault.parent_account_id : moveVault.id,
+            to_account_id: deposit ? moveVault.id : moveVault.parent_account_id,
+            payment_method: "TRANSFER",
+            paid: true,
+          });
+          return true;
+        }}
+      >
+        <Field label="Valor">
+          <Input
+            value={moveAmount}
+            onChange={(e) => setMoveAmount(e.target.value)}
+            inputMode="decimal"
+            placeholder="0,00"
+            required
+          />
+        </Field>
+        <Field label="Data">
+          <Input type="date" value={moveDate} onChange={(e) => setMoveDate(e.target.value)} />
+        </Field>
+      </FormDialog>
     </div>
   );
 }
