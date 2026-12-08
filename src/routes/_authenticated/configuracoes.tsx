@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { FamilyPanel } from "@/components/family/family-panel";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,8 @@ function SettingsPage() {
           </form>
         </Panel>
       </div>
+
+      <FamilyPanel />
 
       <Panel
         title="Categorias"

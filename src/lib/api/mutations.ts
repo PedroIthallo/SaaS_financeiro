@@ -16,6 +16,12 @@ async function currentUserId(): Promise<string> {
   return data.user.id;
 }
 
+function friendlyError(error: Error): string {
+  return /row-level security/i.test(error.message)
+    ? "Você tem acesso somente leitura nesta conta."
+    : error.message;
+}
+
 /** Generic upsert (insert when no id, update otherwise) scoped to the signed-in user. */
 export function useUpsertRow<T extends TableName>(
   table: T,
@@ -46,7 +52,7 @@ export function useUpsertRow<T extends TableName>(
       for (const key of invalidate) queryClient.invalidateQueries({ queryKey: key });
       toast.success("Registro salvo");
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(friendlyError(error)),
   });
 }
 
@@ -67,7 +73,7 @@ export function useDeleteRow<T extends TableName>(
       for (const key of invalidate) queryClient.invalidateQueries({ queryKey: key });
       toast.success("Registro excluído");
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(friendlyError(error)),
   });
 }
 
@@ -129,7 +135,7 @@ export function useCreateInstallmentPlan() {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       toast.success("Parcelamento criado");
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(friendlyError(error)),
   });
 }
 
@@ -255,7 +261,7 @@ export function useUpdateInstallmentPlan() {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       toast.success("Parcelamento atualizado");
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(friendlyError(error)),
   });
 }
 
@@ -306,7 +312,7 @@ export function useGenerateRecurring() {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       toast.success(count ? `${count} lançamentos gerados` : "Nada novo a gerar");
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => toast.error(friendlyError(error)),
   });
 }
 

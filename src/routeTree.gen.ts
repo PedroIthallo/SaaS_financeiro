@@ -25,6 +25,7 @@ import { Route as AuthenticatedParcelamentosRouteImport } from './routes/_authen
 import { Route as AuthenticatedRecorrentesRouteImport } from './routes/_authenticated/recorrentes'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as AuthenticatedAssistenteIndexRouteImport } from './routes/_authenticated/assistente.index'
 import { Route as AuthenticatedAssistenteThreadIdRouteImport } from './routes/_authenticated/assistente.$threadId'
 
@@ -112,6 +113,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConviteTokenRoute = ConviteTokenRouteImport.update({
+  id: '/convite/$token',
+  path: '/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAssistenteIndexRoute =
   AuthenticatedAssistenteIndexRouteImport.update({
     id: '/assistente/',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/chat': typeof ApiChatRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/assistente/$threadId': typeof AuthenticatedAssistenteThreadIdRoute
   '/assistente/': typeof AuthenticatedAssistenteIndexRoute
 }
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/chat': typeof ApiChatRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/assistente/$threadId': typeof AuthenticatedAssistenteThreadIdRoute
   '/assistente': typeof AuthenticatedAssistenteIndexRoute
 }
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/chat': typeof ApiChatRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/_authenticated/assistente/$threadId': typeof AuthenticatedAssistenteThreadIdRoute
   '/_authenticated/assistente/': typeof AuthenticatedAssistenteIndexRoute
 }
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/recorrentes'
     | '/relatorios'
     | '/api/chat'
+    | '/convite/$token'
     | '/assistente/$threadId'
     | '/assistente/'
   fileRoutesByTo: FileRoutesByTo
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/recorrentes'
     | '/relatorios'
     | '/api/chat'
+    | '/convite/$token'
     | '/assistente/$threadId'
     | '/assistente'
   id:
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/_authenticated/recorrentes'
     | '/_authenticated/relatorios'
     | '/api/chat'
+    | '/convite/$token'
     | '/_authenticated/assistente/$threadId'
     | '/_authenticated/assistente/'
   fileRoutesById: FileRoutesById
@@ -250,6 +262,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiChatRoute: typeof ApiChatRoute
+  ConviteTokenRoute: typeof ConviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -366,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convite/$token': {
+      id: '/convite/$token'
+      path: '/convite/$token'
+      fullPath: '/convite/$token'
+      preLoaderRoute: typeof ConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/assistente/': {
       id: '/_authenticated/assistente/'
       path: '/assistente'
@@ -425,6 +445,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiChatRoute: ApiChatRoute,
+  ConviteTokenRoute: ConviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -46,6 +46,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useRecurringAutoSync } from "@/lib/api/recurring-sync";
 import { useProfile } from "@/lib/api/queries";
+import { useWorkspace } from "@/lib/api/family";
 import { cn } from "@/lib/utils";
 
 type NavItem = { to: string; label: string; icon: LucideIcon };
@@ -226,6 +227,7 @@ function CommandMenu({
 
 export function AppShell({ children }: { children: ReactNode }) {
   useRecurringAutoSync();
+  const workspace = useWorkspace();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -332,6 +334,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           id="conteudo"
           className="print-area mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-28 lg:px-8 lg:py-8 lg:pb-8"
         >
+          {workspace.data?.is_member ? (
+            <div className="mb-4 rounded-lg border border-border bg-muted/60 px-4 py-2 text-sm">
+              Você está na conta de <strong>{workspace.data.owner_name}</strong> ·{" "}
+              {workspace.data.can_edit ? "pode editar e lançar" : "somente leitura"}.{" "}
+              <Link to="/configuracoes" className="underline underline-offset-4">
+                Gerenciar
+              </Link>
+            </div>
+          ) : null}
           {children}
         </main>
       </div>
