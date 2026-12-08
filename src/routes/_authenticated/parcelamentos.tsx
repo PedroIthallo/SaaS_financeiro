@@ -11,6 +11,13 @@ import { ListSkeleton } from "@/components/ui-kit/skeletons";
 import { StatCard } from "@/components/ui-kit/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -24,6 +31,7 @@ import {
   useCreateInstallmentPlan,
   useDeleteRow,
   useUpdateInstallmentPlan,
+  useUpsertRow,
 } from "@/lib/api/mutations";
 import { qk, useInstallmentPlans } from "@/lib/api/queries";
 import { useFinanceData } from "@/lib/api/use-finance-data";
@@ -57,6 +65,8 @@ function InstallmentsPage() {
   const updatePlan = useUpdateInstallmentPlan();
   const removePlan = useDeleteRow("installment_plans", [qk.plans, qk.transactions]);
 
+  const setPaid = useUpsertRow("transactions", [qk.transactions]);
+  const [detailPlanId, setDetailPlanId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [total, setTotal] = useState("");
   const [installment, setInstallment] = useState("");
@@ -322,7 +332,13 @@ function InstallmentsPage() {
               <li key={plan.id} className="space-y-4 py-5 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1.5">
-                    <p className="truncate font-medium">{plan.description}</p>
+                    <button
+                      type="button"
+                      className="truncate text-left font-medium underline-offset-4 hover:underline"
+                      onClick={() => setDetailPlanId(plan.id)}
+                    >
+                      {plan.description}
+                    </button>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={info.done ? "success" : "info"}>
                         {info.done ? "Quitado" : "Em andamento"}
@@ -336,6 +352,9 @@ function InstallmentsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
+                    <Button variant="outline" size="sm" onClick={() => setDetailPlanId(plan.id)}>
+                      Ver parcelas
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -399,6 +418,58 @@ function InstallmentsPage() {
           </ul>
         )}
       </Panel>
+
+      {(() => {
+        const plan = plans.data?.find((p) => p.id === detailPlanId);
+        const rows = plan
+          ? data.transactions
+              .filter((t) => t.installment_plan_id === plan.id)
+              .sort((a, b) => a.date.localeCompare(b.date))
+          : [];
+        const month = isoDate(new Date()).slice(0, 7);
+        return (
+          <Dialog open={detailPlanId !== null} onOpenChange={(v) => !v && setDetailPlanId(null)}>
+            <DialogContent className="max-h-[85vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>{plan?.description ?? "Parcelas"}</DialogTitle>
+                <DialogDescription>
+                  Marque as parcelas já pagas. Parcela paga não entra no saldo; só entra a parcela
+                  ainda não paga do mês atual. As dos próximos meses ficam de fora até chegar o mês.
+                </DialogDescription>
+              </DialogHeader>
+              <ul className="divide-y divide-border">
+                {rows.map((tx, index) => (
+                  <li key={tx.id}>
+                    <label className="flex cursor-pointer items-center gap-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[var(--brand,currentColor)]"
+                        checked={tx.paid}
+                        disabled={setPaid.isPending}
+                        onChange={(e) => setPaid.mutate({ id: tx.id, paid: e.target.checked })}
+                      />
+                      <span className="flex-1 text-sm">
+                        {index + 1}/{rows.length} · {formatDate(tx.date)}
+                        {tx.date.slice(0, 7) === month && !tx.paid ? (
+                          <Badge variant="warning" className="ml-2">
+                            Mês atual
+                          </Badge>
+                        ) : null}
+                      </span>
+                      <span className="text-numeric text-sm font-medium">
+                        {formatCurrency(tx.amount)}
+                      </span>
+                      <span className="w-12 text-right text-xs text-muted-foreground">
+                        {tx.paid ? "Paga" : "Aberta"}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       <FormDialog
         open={editOpen}

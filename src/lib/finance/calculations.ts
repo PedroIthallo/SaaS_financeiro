@@ -47,10 +47,16 @@ export function summarizeCashflow(transactions: Transaction[]): CashflowSummary 
 const todayIso = () => isoDate(new Date());
 
 /**
- * Lançamento gerado por recorrência só vira dinheiro de verdade quando o
- * usuário confirma (paid). Até lá é apenas "previsto" e não mexe no saldo.
+ * Quando um lançamento já mexeu (ou está mexendo) no saldo:
+ * - recorrência: só depois de confirmada (paid);
+ * - parcela: parcela paga não entra no saldo; só entra a ainda não paga do
+ *   mês vigente (as dos próximos meses ficam de fora até chegar o mês);
+ * - demais: a partir da data do lançamento.
  */
 export function isRealized(tx: Transaction, asOf: string = todayIso()): boolean {
+  if (tx.installment_plan_id) {
+    return !tx.paid && tx.date.slice(0, 7) === asOf.slice(0, 7);
+  }
   return tx.date <= asOf && (!tx.recurring_rule_id || Boolean(tx.paid));
 }
 
@@ -315,8 +321,12 @@ export function projectBalance(params: {
   const upcoming = params.transactions.filter(
     (t) =>
       t.date <= params.to &&
+      !(t.installment_plan_id && t.paid) &&
       (t.date > params.from ||
-        (t.recurring_rule_id && !t.paid && t.date >= monthStart && t.date <= params.from)),
+        ((t.recurring_rule_id || t.installment_plan_id) &&
+          !t.paid &&
+          t.date >= monthStart &&
+          t.date <= params.from)),
   );
   const sum = (rows: Transaction[]) => sumMoney(rows.map((t) => t.amount as unknown as number));
   const expenses = upcoming.filter((t) => t.kind === "EXPENSE" && !t.card_id);

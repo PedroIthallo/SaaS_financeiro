@@ -77,12 +77,13 @@ export function analyzeInstallments(input: {
   };
 }
 
-/** Parcela quitada: marcada como paga ou com vencimento até hoje (aaaa-mm-dd). */
+/** Parcela quitada: só quando marcada como paga (o usuário confirma no popup do plano). */
 export function isInstallmentSettled(
   tx: { paid: boolean; date: string },
   todayIso: string,
 ): boolean {
-  return tx.paid || tx.date <= todayIso;
+  void todayIso;
+  return tx.paid;
 }
 
 export interface PlanProgress {
