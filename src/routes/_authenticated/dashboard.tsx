@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -38,7 +39,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChartSkeleton, StatGridSkeleton } from "@/components/ui-kit/skeletons";
 import { useFinanceData } from "@/lib/api/use-finance-data";
-import { shortMonthLabel } from "@/lib/finance/dates";
+import { formatDate, shortMonthLabel } from "@/lib/finance/dates";
 import { formatCompact, formatCurrency, formatPercent } from "@/lib/finance/money";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +72,7 @@ const TOOLTIP_STYLE = {
   fontSize: 13,
   color: "var(--color-popover-foreground)",
 } as const;
+const TOOLTIP_TEXT = { color: "var(--color-popover-foreground)" } as const;
 
 const AXIS_TICK = { fill: "var(--color-muted-foreground)", fontSize: 12 } as const;
 
@@ -90,6 +92,20 @@ function DashboardPage() {
 
   const categoryData = data.categorySpend.slice(0, 6);
   const biggest = categoryData[0];
+  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
+  const selected = selectedCategory !== null ? categoryData[selectedCategory] : undefined;
+  const selectedRows = selected
+    ? data.monthTransactions
+        .filter((tx) => {
+          if (tx.kind !== "EXPENSE") return false;
+          let cat = data.categories.find((c) => c.id === tx.category_id);
+          if (cat?.parent_id && data.categories.some((c) => c.id === cat?.parent_id)) {
+            cat = data.categories.find((c) => c.id === cat?.parent_id);
+          }
+          return (cat?.id ?? null) === selected.categoryId;
+        })
+        .sort((a, b) => Number(b.amount) - Number(a.amount))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -226,28 +242,90 @@ function DashboardPage() {
               ) : categoryData.length === 0 ? (
                 <EmptyState icon={Receipt} message="Sem dados para o gráfico neste mês." />
               ) : (
-                <ResponsiveContainer width="100%" height={260}>
-                  <PieChart>
-                    <Pie
-                      data={categoryData}
-                      dataKey="total"
-                      nameKey="name"
-                      innerRadius={62}
-                      outerRadius={96}
-                      paddingAngle={2}
-                      stroke="var(--color-card)"
-                      strokeWidth={2}
-                    >
-                      {categoryData.map((entry, index) => (
-                        <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={TOOLTIP_STYLE}
-                      formatter={(value: number) => formatCurrency(value)}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                <Popover
+                  open={selectedCategory !== null}
+                  onOpenChange={(v) => !v && setSelectedCategory(null)}
+                >
+                  <PopoverAnchor asChild>
+                    <div>
+                      <ResponsiveContainer width="100%" height={240}>
+                        <PieChart>
+                          <Pie
+                            data={categoryData}
+                            dataKey="total"
+                            nameKey="name"
+                            innerRadius={62}
+                            outerRadius={96}
+                            paddingAngle={2}
+                            stroke="var(--color-card)"
+                            strokeWidth={2}
+                            className="cursor-pointer"
+                            onClick={(_, index) => setSelectedCategory(index)}
+                          >
+                            {categoryData.map((entry, index) => (
+                              <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={TOOLTIP_STYLE}
+                            itemStyle={TOOLTIP_TEXT}
+                            labelStyle={TOOLTIP_TEXT}
+                            formatter={(value: number) => formatCurrency(value)}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </PopoverAnchor>
+                  <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                    {categoryData.map((item, index) => (
+                      <li key={item.name}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCategory(index)}
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="size-2.5 shrink-0 rounded-full"
+                              style={{ background: PIE_COLORS[index % PIE_COLORS.length] }}
+                            />
+                            <span className="truncate">{item.name}</span>
+                          </span>
+                          <span className="text-numeric shrink-0 text-muted-foreground">
+                            {formatCurrency(item.total)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <PopoverContent className="w-80" side="right" align="center">
+                    {selected ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold">
+                          {selected.name} · {formatCurrency(selected.total)}
+                        </p>
+                        <ul className="max-h-64 divide-y divide-border overflow-y-auto text-sm">
+                          {selectedRows.map((tx) => (
+                            <li
+                              key={tx.id}
+                              className="flex items-center justify-between gap-3 py-1.5"
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate">{tx.description}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {formatDate(tx.date)}
+                                </span>
+                              </span>
+                              <span className="text-numeric shrink-0 font-medium">
+                                {formatCurrency(tx.amount)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </PopoverContent>
+                </Popover>
               )}
             </Panel>
           </div>
@@ -289,6 +367,8 @@ function DashboardPage() {
                     <Tooltip
                       cursor={{ fill: "var(--color-muted)" }}
                       contentStyle={TOOLTIP_STYLE}
+                      itemStyle={TOOLTIP_TEXT}
+                      labelStyle={TOOLTIP_TEXT}
                       formatter={(value: number) => formatCurrency(value)}
                     />
                     <Legend iconType="circle" />
@@ -315,6 +395,8 @@ function DashboardPage() {
                     />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
+                      itemStyle={TOOLTIP_TEXT}
+                      labelStyle={TOOLTIP_TEXT}
                       formatter={(value: number) => formatCurrency(value)}
                     />
                     <Area
@@ -347,6 +429,8 @@ function DashboardPage() {
                   />
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
+                    itemStyle={TOOLTIP_TEXT}
+                    labelStyle={TOOLTIP_TEXT}
                     formatter={(value: number) => `${value}%`}
                   />
                   <Line
