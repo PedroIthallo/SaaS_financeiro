@@ -32,9 +32,15 @@ import { qk } from "@/lib/api/queries";
 import { useDeleteRow, useUpsertRow } from "@/lib/api/mutations";
 import { useFinanceData } from "@/lib/api/use-finance-data";
 import { accountBalance, unlinkedBalance } from "@/lib/finance/calculations";
-import { INSTITUTION_SUGGESTIONS, groupAccounts } from "@/lib/finance/accounts";
+import { INSTITUTION_SUGGESTIONS, groupAccounts, monthlyYield } from "@/lib/finance/accounts";
 import { isoDate } from "@/lib/finance/dates";
-import { formatCurrency, parseAmountInput, roundMoney, sumMoney } from "@/lib/finance/money";
+import {
+  formatCurrency,
+  formatPercent,
+  parseAmountInput,
+  roundMoney,
+  sumMoney,
+} from "@/lib/finance/money";
 import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from "@/lib/finance/types";
 
 export const Route = createFileRoute("/_authenticated/contas")({
@@ -63,6 +69,8 @@ function AccountsPage() {
   const [isSavings, setIsSavings] = useState(false);
   const [mode, setMode] = useState<"ACCOUNT" | "VAULT">("ACCOUNT");
   const [parentId, setParentId] = useState("");
+  const [yieldRate, setYieldRate] = useState("");
+  const [deductFromParent, setDeductFromParent] = useState(false);
 
   const transfer = useUpsertRow("transactions", [qk.transactions]);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -111,6 +119,8 @@ function AccountsPage() {
     setIsSavings(false);
     setMode("ACCOUNT");
     setParentId("");
+    setYieldRate("");
+    setDeductFromParent(false);
   }
 
   function openNew() {
@@ -135,6 +145,8 @@ function AccountsPage() {
     setIsSavings(account.is_savings);
     setMode(account.parent_account_id ? "VAULT" : "ACCOUNT");
     setParentId(account.parent_account_id ?? "");
+    setYieldRate(account.yield_rate ? String(account.yield_rate) : "");
+    setDeductFromParent(false);
     setOpen(true);
   }
 
@@ -183,16 +195,32 @@ function AccountsPage() {
                   return false;
                 }
                 const parent = data.accounts.find((a) => a.id === parentId);
-                await upsert.mutateAsync({
+                const initialValue = parseAmountInput(initial);
+                const moveFromParent = mode === "VAULT" && deductFromParent && initialValue > 0;
+                const savedId = await upsert.mutateAsync({
                   ...(editingId ? { id: editingId } : {}),
                   name: name.trim(),
                   institution:
                     mode === "VAULT" ? (parent?.institution ?? null) : institution.trim() || null,
                   type: mode === "VAULT" ? "OTHER" : type,
-                  initial_balance: parseAmountInput(initial),
+                  initial_balance: moveFromParent ? 0 : initialValue,
                   is_savings: mode === "VAULT" ? true : isSavings,
                   parent_account_id: mode === "VAULT" ? parentId : null,
+                  yield_rate: yieldRate.trim() ? parseAmountInput(yieldRate) : null,
                 });
+                if (moveFromParent) {
+                  await transfer.mutateAsync({
+                    kind: "TRANSFER",
+                    nature: "ONE_TIME",
+                    description: `Guardado em ${name.trim()}`,
+                    amount: initialValue,
+                    date: isoDate(new Date()),
+                    account_id: parentId,
+                    to_account_id: savedId,
+                    payment_method: "TRANSFER",
+                    paid: true,
+                  });
+                }
                 reset();
                 return true;
               }}
@@ -280,6 +308,25 @@ function AccountsPage() {
                   inputMode="decimal"
                 />
               </Field>
+              {mode === "VAULT" ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+                  <span className="text-sm">
+                    Esse valor já está dentro do saldo da conta (descontar dela)
+                  </span>
+                  <Switch checked={deductFromParent} onCheckedChange={setDeductFromParent} />
+                </div>
+              ) : null}
+              <Field
+                label="Rendimento (% ao ano)"
+                hint="Opcional. Usado para estimar quanto rende por mês. Ex.: cofrinho a 100% do CDI ≈ taxa CDI do ano."
+              >
+                <Input
+                  value={yieldRate}
+                  onChange={(e) => setYieldRate(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="Ex.: 14,5"
+                />
+              </Field>
               {mode === "ACCOUNT" ? (
                 <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                   <span className="text-sm">Conta de dinheiro guardado</span>
@@ -353,6 +400,14 @@ function AccountsPage() {
               {groups.map(({ account, vaults }) => {
                 const own = accountBalance(account, data.transactions);
                 const inVaults = sumMoney(vaults.map((v) => accountBalance(v, data.transactions)));
+                const monthlyTotal = roundMoney(
+                  monthlyYield(own, account.yield_rate) +
+                    sumMoney(
+                      vaults.map((v) =>
+                        monthlyYield(accountBalance(v, data.transactions), v.yield_rate),
+                      ),
+                    ),
+                );
                 return (
                   <li key={account.id} className="py-3">
                     <div className="flex items-center justify-between gap-3">
@@ -362,6 +417,9 @@ function AccountsPage() {
                           {ACCOUNT_TYPE_LABEL[account.type]}
                           {account.institution ? ` · ${account.institution}` : ""}
                           {account.is_savings ? " · guardado" : ""}
+                          {monthlyYield(own, account.yield_rate) > 0
+                            ? ` · rende ≈ ${formatCurrency(monthlyYield(own, account.yield_rate))}/mês`
+                            : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-1 sm:gap-3">
@@ -417,6 +475,13 @@ function AccountsPage() {
                                 <PiggyBank className="size-4 shrink-0 text-brand" aria-hidden />
                                 <span className="truncate text-sm font-medium">{vault.name}</span>
                                 <Badge variant="muted">Cofre</Badge>
+                                {monthlyYield(balance, vault.yield_rate) > 0 ? (
+                                  <span className="hidden text-xs text-income sm:inline">
+                                    rende ≈{" "}
+                                    {formatCurrency(monthlyYield(balance, vault.yield_rate))}
+                                    /mês · {formatPercent(Number(vault.yield_rate))} a.a.
+                                  </span>
+                                ) : null}
                               </div>
                               <div className="flex items-center gap-1 sm:gap-2">
                                 <span className="text-numeric text-sm font-semibold">
@@ -468,6 +533,9 @@ function AccountsPage() {
                         <p className="pt-1 text-xs text-muted-foreground">
                           Na conta {formatCurrency(own)} · Em cofres {formatCurrency(inVaults)} ·
                           Total {formatCurrency(roundMoney(own + inVaults))}
+                          {monthlyTotal > 0
+                            ? ` · Rendimento estimado ≈ ${formatCurrency(monthlyTotal)}/mês`
+                            : ""}
                         </p>
                       </div>
                     ) : null}

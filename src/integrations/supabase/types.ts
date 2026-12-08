@@ -24,6 +24,7 @@ export type Database = {
           is_savings: boolean
           name: string
           parent_account_id: string | null
+          yield_rate: number | null
           type: Database["public"]["Enums"]["account_type"]
           updated_at: string
           user_id: string
@@ -38,6 +39,7 @@ export type Database = {
           is_savings?: boolean
           name: string
           parent_account_id?: string | null
+          yield_rate?: number | null
           type?: Database["public"]["Enums"]["account_type"]
           updated_at?: string
           user_id: string
@@ -51,6 +53,7 @@ export type Database = {
           is_savings?: boolean
           name?: string
           parent_account_id?: string | null
+          yield_rate?: number | null
           type?: Database["public"]["Enums"]["account_type"]
           updated_at?: string
           user_id?: string

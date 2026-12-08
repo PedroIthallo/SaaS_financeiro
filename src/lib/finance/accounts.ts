@@ -45,3 +45,13 @@ export const INSTITUTION_SUGGESTIONS = [
   "Will Bank",
   "Sicoob",
 ];
+
+/** Rendimento mensal estimado (juros compostos) a partir de uma taxa anual em %. */
+export function monthlyYield(
+  balance: number,
+  annualRatePercent: number | null | undefined,
+): number {
+  if (!annualRatePercent || annualRatePercent <= 0 || balance <= 0) return 0;
+  const monthly = Math.pow(1 + annualRatePercent / 100, 1 / 12) - 1;
+  return Math.round(balance * monthly * 100) / 100;
+}
