@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Search, Trash2, ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 import { BillScan } from "@/components/finance/bill-scan";
 import type { BillScanResult } from "@/lib/ai/bill-scan.functions";
@@ -168,7 +168,7 @@ function TransactionsPage() {
       card_id: cardId === NONE ? null : cardId,
       payment_method: method,
       notes: notes.trim() || null,
-      paid: true,
+      paid: editingId ? (data.transactions.find((t) => t.id === editingId)?.paid ?? true) : true,
     });
     reset();
     return true;
@@ -438,7 +438,14 @@ function TransactionsPage() {
                     <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
                       {formatDate(tx.date)}
                     </td>
-                    <td className="pr-3 font-medium">{tx.description}</td>
+                    <td className="pr-3 font-medium">
+                      {tx.description}
+                      {tx.recurring_rule_id && !tx.paid && (
+                        <Badge variant="warning" className="ml-2">
+                          Previsto
+                        </Badge>
+                      )}
+                    </td>
                     <td className="hidden pr-3 text-muted-foreground md:table-cell">
                       {categoryName(tx.category_id)}
                     </td>
@@ -471,6 +478,22 @@ function TransactionsPage() {
                       {formatCurrency(tx.amount)}
                     </td>
                     <td className="no-print text-right whitespace-nowrap">
+                      {tx.recurring_rule_id && (
+                        <Button
+                          variant={tx.paid ? "ghost" : "outline"}
+                          size="sm"
+                          className="mr-1"
+                          disabled={upsert.isPending}
+                          onClick={() => upsert.mutate({ id: tx.id, paid: !tx.paid })}
+                        >
+                          <CheckCircle2 className="size-4" />
+                          {tx.paid
+                            ? "Desfazer"
+                            : tx.kind === "INCOME"
+                              ? "Marcar recebido"
+                              : "Marcar pago"}
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"

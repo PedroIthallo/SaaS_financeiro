@@ -73,6 +73,6 @@ export function recurringTransactionRow(rule: RecurringRule, date: string, userI
     card_id: rule.card_id,
     payment_method: rule.card_id ? ("CREDIT" as const) : ("PIX" as const),
     recurring_rule_id: rule.id,
-    paid: date <= isoDate(new Date()),
+    paid: false,
   };
 }

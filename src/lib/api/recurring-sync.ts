@@ -2,19 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { addDays, addMonths, endOfMonth, isoDate, parseISO } from "@/lib/finance/dates";
+import { addDays, endOfMonth, isoDate, parseISO } from "@/lib/finance/dates";
 import { occurrencesBetween, recurringTransactionRow } from "@/lib/finance/recurrence";
 import { insertRecurringRows } from "./mutations";
 import { qk, useRecurringRules, useTransactions } from "./queries";
-
-/** Até quantos meses para trás uma regra antiga é preenchida na primeira geração. */
-const BACKFILL_MONTHS = 24;
 
 /**
  * Mantém os lançamentos das regras recorrentes em dia: gera sozinho as
  * ocorrências que faltam até o fim do mês atual, para que saldo, orçamento,
  * relatórios e o assistente enxerguem as recorrências como qualquer lançamento.
- * - Regra sem nenhum lançamento: preenche desde o início dela (no máximo 24 meses).
+ * - Regra sem nenhum lançamento: começa no 1º dia do mês atual (sem criar meses passados).
+ * - Os lançamentos nascem como "previstos" e só entram no saldo quando você confirma.
  * - Regra que já tem lançamentos: continua a partir do último, sem recriar os
  *   que você apagou no meio do caminho.
  */
@@ -29,7 +27,7 @@ export function useRecurringAutoSync() {
 
     const today = new Date();
     const through = isoDate(endOfMonth(today));
-    const earliest = isoDate(addMonths(today, -BACKFILL_MONTHS));
+    const earliest = isoDate(new Date(today.getFullYear(), today.getMonth(), 1));
 
     const lastByRule = new Map<string, string>();
     for (const tx of transactions.data) {

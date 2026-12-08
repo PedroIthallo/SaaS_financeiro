@@ -47,6 +47,14 @@ export function summarizeCashflow(transactions: Transaction[]): CashflowSummary 
 const todayIso = () => isoDate(new Date());
 
 /**
+ * Lançamento gerado por recorrência só vira dinheiro de verdade quando o
+ * usuário confirma (paid). Até lá é apenas "previsto" e não mexe no saldo.
+ */
+export function isRealized(tx: Transaction, asOf: string = todayIso()): boolean {
+  return tx.date <= asOf && (!tx.recurring_rule_id || Boolean(tx.paid));
+}
+
+/**
  * Balance of an account = initial balance + incomes - expenses +/- transfers.
  * Only transactions dated up to `asOf` (default: today) count: scheduled ones
  * (future installments, recurring rules) do not change today's balance.
@@ -58,7 +66,7 @@ export function accountBalance(
 ): number {
   const initial = Number(account.initial_balance);
   const delta = transactions.reduce((acc, tx) => {
-    if (tx.date > asOf) return acc;
+    if (!isRealized(tx, asOf)) return acc;
     const amount = Number(tx.amount);
     if (tx.kind === "INCOME" && tx.account_id === account.id) return acc + amount;
     if (tx.kind === "EXPENSE" && tx.account_id === account.id && !tx.card_id) return acc - amount;
@@ -79,7 +87,7 @@ export function accountBalance(
 export function unlinkedBalance(transactions: Transaction[], asOf: string = todayIso()): number {
   return sumMoney(
     transactions
-      .filter((tx) => !tx.account_id && tx.date <= asOf)
+      .filter((tx) => !tx.account_id && isRealized(tx, asOf))
       .map((tx) => {
         const amount = Number(tx.amount);
         if (tx.kind === "INCOME") return amount;
@@ -302,7 +310,14 @@ export function projectBalance(params: {
   from: string;
   to: string;
 }): Projection {
-  const upcoming = params.transactions.filter((t) => t.date > params.from && t.date <= params.to);
+  // Previstos: o que ainda vai acontecer + recorrências do mês ainda não confirmadas.
+  const monthStart = `${params.to.slice(0, 7)}-01`;
+  const upcoming = params.transactions.filter(
+    (t) =>
+      t.date <= params.to &&
+      (t.date > params.from ||
+        (t.recurring_rule_id && !t.paid && t.date >= monthStart && t.date <= params.from)),
+  );
   const sum = (rows: Transaction[]) => sumMoney(rows.map((t) => t.amount as unknown as number));
   const expenses = upcoming.filter((t) => t.kind === "EXPENSE" && !t.card_id);
 

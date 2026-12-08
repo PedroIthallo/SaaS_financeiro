@@ -71,12 +71,14 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
       supabase
         .from("transactions")
         .select(
-          "id,date,description,amount,kind,nature,paid,payment_method,category_id,account_id,card_id",
+          "id,date,description,amount,kind,nature,paid,payment_method,category_id,account_id,card_id,recurring_rule_id",
         )
         .gte("date", from)
         .lte("date", to)
         .order("date", { ascending: true }),
-      supabase.from("transactions").select("amount,kind,account_id,to_account_id,card_id,date"),
+      supabase
+        .from("transactions")
+        .select("amount,kind,account_id,to_account_id,card_id,date,paid,recurring_rule_id"),
     ]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -98,7 +100,7 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
   const balances = (accounts.data ?? []).map((account) => {
     let balance = Number(account.initial_balance);
     for (const t of allTx.data ?? []) {
-      if (t.card_id || t.date > todayIso) continue;
+      if (t.card_id || t.date > todayIso || (t.recurring_rule_id && !t.paid)) continue;
       if (t.account_id === account.id) {
         if (t.kind === "INCOME") balance += Number(t.amount);
         else balance -= Number(t.amount);
@@ -117,7 +119,7 @@ export async function buildFinanceSnapshot(supabase: Client, month: string) {
   // Receitas/despesas sem conta vinculada (ex.: recorrências) também compõem o saldo.
   let unlinked = 0;
   for (const t of allTx.data ?? []) {
-    if (t.account_id || t.date > todayIso) continue;
+    if (t.account_id || t.date > todayIso || (t.recurring_rule_id && !t.paid)) continue;
     if (t.kind === "INCOME") unlinked += Number(t.amount);
     else if (t.kind === "EXPENSE" && !t.card_id) unlinked -= Number(t.amount);
   }

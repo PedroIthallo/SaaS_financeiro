@@ -72,6 +72,24 @@ function AccountsPage() {
   const [moveDate, setMoveDate] = useState(() => isoDate(new Date()));
 
   const groups = groupAccounts(data.accounts);
+  const savedByInstitution = (() => {
+    const map = new Map<string, { total: number; count: number }>();
+    for (const account of data.accounts) {
+      if (!account.is_savings || account.archived) continue;
+      const key = account.institution?.trim() || "Sem instituição";
+      const row = map.get(key) ?? { total: 0, count: 0 };
+      row.total += accountBalance(account, data.transactions);
+      row.count += 1;
+      map.set(key, row);
+    }
+    return [...map.entries()]
+      .filter(([, row]) => row.count > 1)
+      .map(([institution, row]) => ({
+        institution,
+        total: Math.round(row.total * 100) / 100,
+        count: row.count,
+      }));
+  })();
   const originOptions = data.accounts.filter(
     (a) => !a.parent_account_id && !a.is_savings && a.id !== editingId,
   );
@@ -301,146 +319,163 @@ function AccountsPage() {
             onAction={openNew}
           />
         ) : (
-          <ul className="divide-y divide-border">
-            {unlinkedBalance(data.transactions) !== 0 ? (
-              <li className="flex items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="font-medium">Sem conta vinculada</p>
-                  <p className="text-xs text-muted-foreground">
-                    Receitas e despesas lançadas (inclusive recorrências) sem escolher uma conta.
-                    Entram no saldo disponível.
-                  </p>
-                </div>
-                <span className="text-numeric font-semibold">
-                  {formatCurrency(unlinkedBalance(data.transactions))}
-                </span>
-              </li>
-            ) : null}
-            {groups.map(({ account, vaults }) => {
-              const own = accountBalance(account, data.transactions);
-              const inVaults = sumMoney(vaults.map((v) => accountBalance(v, data.transactions)));
-              return (
-                <li key={account.id} className="py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">{account.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {ACCOUNT_TYPE_LABEL[account.type]}
-                        {account.institution ? ` · ${account.institution}` : ""}
-                        {account.is_savings ? " · guardado" : ""}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 sm:gap-3">
-                      <span className="text-numeric font-semibold">{formatCurrency(own)}</span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Novo cofre em ${account.name}`}
-                        title="Novo cofre nesta conta"
-                        onClick={() => openNewVault(account)}
-                      >
-                        <PiggyBank className="size-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Editar ${account.name}`}
-                        onClick={() => openEdit(account)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <ConfirmDialog
-                        title={`Excluir "${account.name}"?`}
-                        description={
-                          vaults.length > 0
-                            ? "Os cofres dentro dela continuam existindo, mas ficam sem conta de origem. Os lançamentos ligados a ela perdem o vínculo com a conta."
-                            : "Os lançamentos ligados a ela perdem o vínculo com a conta. Essa ação não pode ser desfeita."
-                        }
-                        onConfirm={() => remove.mutate(account.id)}
-                        trigger={
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Excluir ${account.name}`}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        }
-                      />
-                    </div>
+          <>
+            {savedByInstitution.length > 0 ? (
+              <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {savedByInstitution.map((row) => (
+                  <div key={row.institution} className="rounded-lg border border-border p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Total guardado · {row.institution} ({row.count}{" "}
+                      {row.count === 1 ? "cofre" : "cofres"})
+                    </p>
+                    <p className="text-numeric text-lg font-semibold">
+                      {formatCurrency(row.total)}
+                    </p>
                   </div>
-
-                  {vaults.length > 0 ? (
-                    <div className="mt-3 ml-3 space-y-1 border-l-2 border-border pl-4">
-                      {vaults.map((vault) => {
-                        const balance = accountBalance(vault, data.transactions);
-                        return (
-                          <div
-                            key={vault.id}
-                            className="flex items-center justify-between gap-3 rounded-lg py-1.5"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <PiggyBank className="size-4 shrink-0 text-brand" aria-hidden />
-                              <span className="truncate text-sm font-medium">{vault.name}</span>
-                              <Badge variant="muted">Cofre</Badge>
-                            </div>
-                            <div className="flex items-center gap-1 sm:gap-2">
-                              <span className="text-numeric text-sm font-semibold">
-                                {formatCurrency(balance)}
-                              </span>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8"
-                                onClick={() => openMove(vault, "DEPOSIT")}
-                              >
-                                <ArrowDownToLine aria-hidden /> Guardar
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8"
-                                onClick={() => openMove(vault, "WITHDRAW")}
-                                disabled={balance <= 0}
-                              >
-                                <ArrowUpFromLine aria-hidden /> Resgatar
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Editar ${vault.name}`}
-                                onClick={() => openEdit(vault)}
-                              >
-                                <Pencil className="size-4" />
-                              </Button>
-                              <ConfirmDialog
-                                title={`Excluir o cofre "${vault.name}"?`}
-                                description="Os lançamentos ligados a ele perdem o vínculo com o cofre. Essa ação não pode ser desfeita."
-                                onConfirm={() => remove.mutate(vault.id)}
-                                trigger={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Excluir ${vault.name}`}
-                                  >
-                                    <Trash2 className="size-4" />
-                                  </Button>
-                                }
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                      <p className="pt-1 text-xs text-muted-foreground">
-                        Na conta {formatCurrency(own)} · Em cofres {formatCurrency(inVaults)} ·
-                        Total {formatCurrency(roundMoney(own + inVaults))}
-                      </p>
-                    </div>
-                  ) : null}
+                ))}
+              </div>
+            ) : null}
+            <ul className="divide-y divide-border">
+              {unlinkedBalance(data.transactions) !== 0 ? (
+                <li className="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="font-medium">Sem conta vinculada</p>
+                    <p className="text-xs text-muted-foreground">
+                      Receitas e despesas já realizadas sem escolher uma conta. Recorrências só
+                      entram aqui depois de marcadas como recebidas/pagas em Lançamentos.
+                    </p>
+                  </div>
+                  <span className="text-numeric font-semibold">
+                    {formatCurrency(unlinkedBalance(data.transactions))}
+                  </span>
                 </li>
-              );
-            })}
-          </ul>
+              ) : null}
+              {groups.map(({ account, vaults }) => {
+                const own = accountBalance(account, data.transactions);
+                const inVaults = sumMoney(vaults.map((v) => accountBalance(v, data.transactions)));
+                return (
+                  <li key={account.id} className="py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">{account.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {ACCOUNT_TYPE_LABEL[account.type]}
+                          {account.institution ? ` · ${account.institution}` : ""}
+                          {account.is_savings ? " · guardado" : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 sm:gap-3">
+                        <span className="text-numeric font-semibold">{formatCurrency(own)}</span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Novo cofre em ${account.name}`}
+                          title="Novo cofre nesta conta"
+                          onClick={() => openNewVault(account)}
+                        >
+                          <PiggyBank className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Editar ${account.name}`}
+                          onClick={() => openEdit(account)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <ConfirmDialog
+                          title={`Excluir "${account.name}"?`}
+                          description={
+                            vaults.length > 0
+                              ? "Os cofres dentro dela continuam existindo, mas ficam sem conta de origem. Os lançamentos ligados a ela perdem o vínculo com a conta."
+                              : "Os lançamentos ligados a ela perdem o vínculo com a conta. Essa ação não pode ser desfeita."
+                          }
+                          onConfirm={() => remove.mutate(account.id)}
+                          trigger={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Excluir ${account.name}`}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {vaults.length > 0 ? (
+                      <div className="mt-3 ml-3 space-y-1 border-l-2 border-border pl-4">
+                        {vaults.map((vault) => {
+                          const balance = accountBalance(vault, data.transactions);
+                          return (
+                            <div
+                              key={vault.id}
+                              className="flex items-center justify-between gap-3 rounded-lg py-1.5"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <PiggyBank className="size-4 shrink-0 text-brand" aria-hidden />
+                                <span className="truncate text-sm font-medium">{vault.name}</span>
+                                <Badge variant="muted">Cofre</Badge>
+                              </div>
+                              <div className="flex items-center gap-1 sm:gap-2">
+                                <span className="text-numeric text-sm font-semibold">
+                                  {formatCurrency(balance)}
+                                </span>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8"
+                                  onClick={() => openMove(vault, "DEPOSIT")}
+                                >
+                                  <ArrowDownToLine aria-hidden /> Guardar
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8"
+                                  onClick={() => openMove(vault, "WITHDRAW")}
+                                  disabled={balance <= 0}
+                                >
+                                  <ArrowUpFromLine aria-hidden /> Resgatar
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Editar ${vault.name}`}
+                                  onClick={() => openEdit(vault)}
+                                >
+                                  <Pencil className="size-4" />
+                                </Button>
+                                <ConfirmDialog
+                                  title={`Excluir o cofre "${vault.name}"?`}
+                                  description="Os lançamentos ligados a ele perdem o vínculo com o cofre. Essa ação não pode ser desfeita."
+                                  onConfirm={() => remove.mutate(vault.id)}
+                                  trigger={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Excluir ${vault.name}`}
+                                    >
+                                      <Trash2 className="size-4" />
+                                    </Button>
+                                  }
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <p className="pt-1 text-xs text-muted-foreground">
+                          Na conta {formatCurrency(own)} · Em cofres {formatCurrency(inVaults)} ·
+                          Total {formatCurrency(roundMoney(own + inVaults))}
+                        </p>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </Panel>
 
