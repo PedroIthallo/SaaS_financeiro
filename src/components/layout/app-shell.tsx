@@ -47,6 +47,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRecurringAutoSync } from "@/lib/api/recurring-sync";
 import { useProfile } from "@/lib/api/queries";
 import { useWorkspace } from "@/lib/api/family";
+import { setPersonView, usePeople, usePersonView } from "@/lib/api/people";
 import { cn } from "@/lib/utils";
 
 type NavItem = { to: string; label: string; icon: LucideIcon };
@@ -228,6 +229,14 @@ function CommandMenu({
 export function AppShell({ children }: { children: ReactNode }) {
   useRecurringAutoSync();
   const workspace = useWorkspace();
+  const { people, hasFamily, nameOf } = usePeople();
+  const personView = usePersonView();
+  useEffect(() => {
+    // Visão guardada de uma pessoa que já não está na conta: volta para "Todos".
+    if (people.length > 0 && personView !== "all" && !people.some((p) => p.id === personView)) {
+      setPersonView("all");
+    }
+  }, [people, personView]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -334,6 +343,28 @@ export function AppShell({ children }: { children: ReactNode }) {
           id="conteudo"
           className="print-area mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-28 lg:px-8 lg:py-8 lg:pb-8"
         >
+          {hasFamily ? (
+            <div
+              className="mb-4 flex flex-wrap items-center gap-2 text-sm"
+              role="group"
+              aria-label="Ver dados de"
+            >
+              <span className="text-muted-foreground">Ver:</span>
+              {[
+                { id: "all", label: "Todos" },
+                ...people.map((p) => ({ id: p.id, label: nameOf(p.id) })),
+              ].map((option) => (
+                <Button
+                  key={option.id}
+                  size="sm"
+                  variant={personView === option.id ? "default" : "outline"}
+                  onClick={() => setPersonView(option.id)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           {workspace.data?.is_member ? (
             <div className="mb-4 rounded-lg border border-border bg-muted/60 px-4 py-2 text-sm">
               Você está na conta de <strong>{workspace.data.owner_name}</strong> ·{" "}

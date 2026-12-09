@@ -4,6 +4,8 @@ import { Pencil, Plus, Trash2, CreditCard } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonField } from "@/components/family/person-field";
+import { usePeople } from "@/lib/api/people";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -32,6 +34,7 @@ export const Route = createFileRoute("/_authenticated/cartoes")({
 });
 
 function CardsPage() {
+  const { hasFamily, nameOf } = usePeople();
   const [reference, setReference] = useState(() => new Date());
   const data = useFinanceData(reference);
   const upsert = useUpsertRow("cards", [qk.cards]);
@@ -39,6 +42,7 @@ function CardsPage() {
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
   const [name, setName] = useState("");
   const [institution, setInstitution] = useState("");
   const [limit, setLimit] = useState("0");
@@ -50,6 +54,7 @@ function CardsPage() {
 
   function reset() {
     setEditingId(null);
+    setPersonId("");
     setName("");
     setInstitution("");
     setLimit("0");
@@ -64,6 +69,7 @@ function CardsPage() {
 
   function openEdit(card: Card) {
     setEditingId(card.id);
+    setPersonId(card.person_id ?? "");
     setName(card.name);
     setInstitution(card.institution ?? "");
     setLimit(String(card.credit_limit ?? 0));
@@ -95,6 +101,7 @@ function CardsPage() {
                 if (!name.trim()) return false;
                 await upsert.mutateAsync({
                   ...(editingId ? { id: editingId } : {}),
+                  person_id: personId || null,
                   name: name.trim(),
                   institution: institution.trim() || null,
                   credit_limit: parseAmountInput(limit),
@@ -105,6 +112,7 @@ function CardsPage() {
                 return true;
               }}
             >
+              <PersonField value={personId} onChange={setPersonId} />
               <Field label="Nome">
                 <Input value={name} onChange={(e) => setName(e.target.value)} required />
               </Field>
@@ -172,7 +180,7 @@ function CardsPage() {
             <Panel
               key={usage.card.id}
               title={usage.card.name}
-              description={`Fecha dia ${usage.card.closing_day} · vence dia ${usage.card.due_day}`}
+              description={`Fecha dia ${usage.card.closing_day} · vence dia ${usage.card.due_day}${hasFamily ? ` · ${nameOf(usage.card.person_id)}` : ""}`}
               actions={
                 <>
                   <Button

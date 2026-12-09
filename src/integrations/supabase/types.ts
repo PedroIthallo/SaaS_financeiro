@@ -28,6 +28,8 @@ export type Database = {
           type: Database["public"]["Enums"]["account_type"]
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -43,6 +45,8 @@ export type Database = {
           type?: Database["public"]["Enums"]["account_type"]
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           archived?: boolean
@@ -57,6 +61,8 @@ export type Database = {
           type?: Database["public"]["Enums"]["account_type"]
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: []
       }
@@ -172,6 +178,8 @@ export type Database = {
           name: string
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -185,6 +193,8 @@ export type Database = {
           name: string
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           archived?: boolean
@@ -197,6 +207,8 @@ export type Database = {
           name?: string
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: []
       }
@@ -260,6 +272,8 @@ export type Database = {
           target_amount: number
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -273,6 +287,8 @@ export type Database = {
           target_amount: number
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           created_at?: string
@@ -285,6 +301,8 @@ export type Database = {
           target_amount?: number
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: []
       }
@@ -301,6 +319,8 @@ export type Database = {
           total_amount: number
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -315,6 +335,8 @@ export type Database = {
           total_amount: number
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           account_id?: string | null
@@ -328,6 +350,8 @@ export type Database = {
           total_amount?: number
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: [
           {
@@ -412,6 +436,8 @@ export type Database = {
           type: Database["public"]["Enums"]["investment_type"]
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -427,6 +453,8 @@ export type Database = {
           type?: Database["public"]["Enums"]["investment_type"]
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           avg_price?: number
@@ -441,6 +469,8 @@ export type Database = {
           type?: Database["public"]["Enums"]["investment_type"]
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: []
       }
@@ -490,6 +520,8 @@ export type Database = {
           start_date: string
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -509,6 +541,8 @@ export type Database = {
           start_date?: string
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           account_id?: string | null
@@ -527,6 +561,8 @@ export type Database = {
           start_date?: string
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: [
           {
@@ -574,6 +610,8 @@ export type Database = {
           to_account_id: string | null
           updated_at: string
           user_id: string
+          created_by: string | null
+          person_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -597,6 +635,8 @@ export type Database = {
           to_account_id?: string | null
           updated_at?: string
           user_id: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Update: {
           account_id?: string | null
@@ -619,6 +659,8 @@ export type Database = {
           to_account_id?: string | null
           updated_at?: string
           user_id?: string
+          created_by?: string | null
+          person_id?: string | null
         }
         Relationships: [
           {

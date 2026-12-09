@@ -8,6 +8,7 @@ import { MonthPicker } from "@/components/ui-kit/month-picker";
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { CurrencyInput } from "@/components/ui-kit/currency-input";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonBadge, PersonField } from "@/components/family/person-field";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -66,6 +67,7 @@ function TransactionsPage() {
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
   const [kind, setKind] = useState<TxKind>("EXPENSE");
   const [nature, setNature] = useState<TxNature>("ONE_TIME");
   const [description, setDescription] = useState("");
@@ -104,6 +106,7 @@ function TransactionsPage() {
 
   function reset() {
     setEditingId(null);
+    setPersonId("");
     setKind("EXPENSE");
     setNature("ONE_TIME");
     setDescription("");
@@ -137,6 +140,7 @@ function TransactionsPage() {
 
   function openEdit(tx: Transaction) {
     setEditingId(tx.id);
+    setPersonId(tx.person_id ?? "");
     setKind(tx.kind);
     setNature(tx.nature);
     setDescription(tx.description);
@@ -157,6 +161,7 @@ function TransactionsPage() {
     if (!description.trim() || value <= 0) return false;
     await upsert.mutateAsync({
       ...(editingId ? { id: editingId } : {}),
+      person_id: personId || null,
       kind,
       nature: kind === "EXPENSE" ? nature : "ONE_TIME",
       description: description.trim(),
@@ -197,6 +202,7 @@ function TransactionsPage() {
               onSubmit={submit}
             >
               <div className="grid grid-cols-2 gap-3">
+                <PersonField value={personId} onChange={setPersonId} />
                 <Field label="Tipo">
                   <Select value={kind} onValueChange={(v) => setKind(v as TxKind)}>
                     <SelectTrigger>
@@ -439,7 +445,7 @@ function TransactionsPage() {
                       {formatDate(tx.date)}
                     </td>
                     <td className="pr-3 font-medium">
-                      {tx.description}
+                      {tx.description} <PersonBadge id={tx.person_id} />
                       {tx.recurring_rule_id && !tx.paid && (
                         <Badge variant="warning" className="ml-2">
                           Previsto

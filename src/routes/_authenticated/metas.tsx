@@ -4,6 +4,7 @@ import { CalendarClock, CheckCircle2, Pencil, PiggyBank, Plus, Trash2, Target } 
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonBadge, PersonField } from "@/components/family/person-field";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -47,6 +48,7 @@ function GoalsPage() {
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
   const [current, setCurrent] = useState("0");
@@ -81,6 +83,7 @@ function GoalsPage() {
 
   function reset() {
     setEditingId(null);
+    setPersonId("");
     setName("");
     setTarget("");
     setCurrent("0");
@@ -96,6 +99,7 @@ function GoalsPage() {
 
   function openEdit(goal: Goal) {
     setEditingId(goal.id);
+    setPersonId(goal.person_id ?? "");
     setName(goal.name);
     setTarget(String(goal.target_amount ?? ""));
     setCurrent(String(goal.current_amount ?? 0));
@@ -128,6 +132,7 @@ function GoalsPage() {
                 if (!name.trim() || targetValue <= 0) return false;
                 await upsert.mutateAsync({
                   ...(editingId ? { id: editingId } : {}),
+                  person_id: personId || null,
                   name: name.trim(),
                   target_amount: targetValue,
                   current_amount: parseAmountInput(current),
@@ -139,6 +144,7 @@ function GoalsPage() {
                 return true;
               }}
             >
+              <PersonField value={personId} onChange={setPersonId} />
               <Field label="Nome">
                 <Input value={name} onChange={(e) => setName(e.target.value)} required />
               </Field>
@@ -235,7 +241,7 @@ function GoalsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">
-                      {goal.name}{" "}
+                      {goal.name} <PersonBadge id={goal.person_id} />{" "}
                       <Badge variant={goal.status === "DONE" ? "default" : "secondary"}>
                         {GOAL_STATUS_LABEL[goal.status]}
                       </Badge>

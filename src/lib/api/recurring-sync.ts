@@ -18,8 +18,8 @@ import { qk, useRecurringRules, useTransactions } from "./queries";
  */
 export function useRecurringAutoSync() {
   const queryClient = useQueryClient();
-  const rules = useRecurringRules();
-  const transactions = useTransactions();
+  const rules = useRecurringRules("all");
+  const transactions = useTransactions("all");
   const running = useRef(false);
 
   useEffect(() => {

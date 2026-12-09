@@ -16,6 +16,7 @@ import {
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonBadge, PersonField } from "@/components/family/person-field";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -76,6 +77,7 @@ function RecurringPage() {
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
   const [description, setDescription] = useState("");
   const [kind, setKind] = useState<TxKind>("EXPENSE");
   const [amount, setAmount] = useState("");
@@ -99,6 +101,7 @@ function RecurringPage() {
 
   function reset() {
     setEditingId(null);
+    setPersonId("");
     setDescription("");
     setKind("EXPENSE");
     setAmount("");
@@ -116,6 +119,7 @@ function RecurringPage() {
 
   function openEdit(rule: RecurringRule) {
     setEditingId(rule.id);
+    setPersonId(rule.person_id ?? "");
     setDescription(rule.description);
     setKind(rule.kind);
     setAmount(String(rule.amount ?? ""));
@@ -149,6 +153,7 @@ function RecurringPage() {
                 const value = parseAmountInput(amount);
                 if (!description.trim() || value <= 0) return false;
                 const values = {
+                  person_id: personId || null,
                   description: description.trim(),
                   kind,
                   amount: value,
@@ -164,6 +169,7 @@ function RecurringPage() {
                 return true;
               }}
             >
+              <PersonField value={personId} onChange={setPersonId} />
               <Field label="Descrição">
                 <Input
                   value={description}
@@ -312,6 +318,7 @@ function RecurringPage() {
                 <div>
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {rule.description}
+                    <PersonBadge id={rule.person_id} />
                     <Badge variant={rule.kind === "INCOME" ? "success" : "danger"}>
                       {rule.kind === "INCOME" ? "Receita" : "Despesa"}
                     </Badge>

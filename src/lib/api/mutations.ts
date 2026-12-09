@@ -87,6 +87,8 @@ export interface InstallmentPlanInput {
   category_id: string | null;
   account_id: string | null;
   card_id: string | null;
+  /** Responsável (conta familiar). */
+  person_id?: string | null;
 }
 
 /**
@@ -147,6 +149,7 @@ export interface UpdateInstallmentPlanInput {
   /** Novo valor das parcelas ainda não pagas. */
   installment_value: number;
   installments_count: number;
+  person_id?: string | null;
 }
 
 /**
@@ -252,6 +255,7 @@ export function useUpdateInstallmentPlan() {
           card_id: input.card_id,
           installments_count: count,
           total_amount: total,
+          ...(input.person_id ? { person_id: input.person_id } : {}),
         })
         .eq("id", input.id);
       if (error) throw new Error(error.message);

@@ -1,6 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
+import { byPerson, usePersonView } from "./people";
 import type {
   Account,
   Budget,
@@ -72,36 +73,46 @@ export function useCategories() {
 }
 
 export function useAccounts() {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.accounts,
+    select: (rows: Account[]) => byPerson(rows, view),
     queryFn: () => selectAll<Account>("accounts", { column: "created_at" }),
   });
 }
 
 export function useCards() {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.cards,
+    select: (rows: Card[]) => byPerson(rows, view),
     queryFn: () => selectAll<Card>("cards", { column: "created_at" }),
   });
 }
 
-export function useTransactions() {
+export function useTransactions(scope: "view" | "all" = "view") {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.transactions,
+    select: (rows: Transaction[]) => byPerson(rows, scope === "all" ? "all" : view),
     queryFn: () => selectAll<Transaction>("transactions", { column: "date", ascending: false }),
   });
 }
 
-export function useRecurringRules() {
+export function useRecurringRules(scope: "view" | "all" = "view") {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.recurring,
+    select: (rows: RecurringRule[]) => byPerson(rows, scope === "all" ? "all" : view),
     queryFn: () => selectAll<RecurringRule>("recurring_rules", { column: "created_at" }),
   });
 }
 
 export function useInstallmentPlans() {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.plans,
+    select: (rows: InstallmentPlan[]) => byPerson(rows, view),
     queryFn: () =>
       selectAll<InstallmentPlan>("installment_plans", {
         column: "first_due_date",
@@ -111,15 +122,19 @@ export function useInstallmentPlans() {
 }
 
 export function useInvestments() {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.investments,
+    select: (rows: Investment[]) => byPerson(rows, view),
     queryFn: () => selectAll<Investment>("investments", { column: "created_at" }),
   });
 }
 
 export function useGoals() {
+  const view = usePersonView();
   return useQuery({
     queryKey: qk.goals,
+    select: (rows: Goal[]) => byPerson(rows, view),
     queryFn: () => selectAll<Goal>("goals", { column: "created_at" }),
   });
 }

@@ -5,6 +5,7 @@ import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recha
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonBadge, PersonField } from "@/components/family/person-field";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -52,6 +53,7 @@ function InvestmentsPage() {
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
   const [name, setName] = useState("");
   const [institution, setInstitution] = useState("");
   const [type, setType] = useState<InvestmentType>("RENDA_FIXA");
@@ -72,6 +74,7 @@ function InvestmentsPage() {
 
   function reset() {
     setEditingId(null);
+    setPersonId("");
     setName("");
     setInstitution("");
     setType("RENDA_FIXA");
@@ -88,6 +91,7 @@ function InvestmentsPage() {
 
   function openEdit(inv: Investment) {
     setEditingId(inv.id);
+    setPersonId(inv.person_id ?? "");
     setName(inv.name);
     setInstitution(inv.institution ?? "");
     setType(inv.type);
@@ -126,6 +130,7 @@ function InvestmentsPage() {
                 const avg = parseAmountInput(avgPrice);
                 await upsert.mutateAsync({
                   ...(editingId ? { id: editingId } : {}),
+                  person_id: personId || null,
                   name: name.trim(),
                   institution: institution.trim() || null,
                   type,
@@ -138,6 +143,7 @@ function InvestmentsPage() {
                 return true;
               }}
             >
+              <PersonField value={personId} onChange={setPersonId} />
               <Field label="Ativo">
                 <Input value={name} onChange={(e) => setName(e.target.value)} required />
               </Field>
@@ -248,7 +254,10 @@ function InvestmentsPage() {
                 return (
                   <li key={inv.id} className="flex items-center justify-between gap-3 py-3">
                     <div>
-                      <p className="font-medium">{inv.name}</p>
+                      <p className="flex flex-wrap items-center gap-2 font-medium">
+                        {inv.name}
+                        <PersonBadge id={inv.person_id} />
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {INVESTMENT_TYPE_LABEL[inv.type]}
                         {inv.institution ? ` · ${inv.institution}` : ""}

@@ -5,6 +5,7 @@ import { CalendarClock, CheckCircle2, Layers, Pencil, Plus, Trash2, Wallet } fro
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { CurrencyInput } from "@/components/ui-kit/currency-input";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonBadge, PersonField } from "@/components/family/person-field";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -77,6 +78,8 @@ function InstallmentsPage() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
+  const [editPersonId, setEditPersonId] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editCategoryId, setEditCategoryId] = useState(NONE);
   const [editCardId, setEditCardId] = useState(NONE);
@@ -95,6 +98,7 @@ function InstallmentsPage() {
     setEditCount(String(plan.installments_count));
     setEditPaid(planTx.filter((t) => isInstallmentSettled(t, today)).length);
     setEditingId(plan.id);
+    setEditPersonId(plan.person_id ?? "");
     setEditDescription(plan.description);
     setEditCategoryId(plan.category_id ?? NONE);
     setEditCardId(plan.card_id ?? NONE);
@@ -171,6 +175,7 @@ function InstallmentsPage() {
                 category_id: categoryId === NONE ? null : categoryId,
                 account_id: null,
                 card_id: cardId === NONE ? null : cardId,
+                person_id: personId || null,
               });
               setDescription("");
               setTotal("");
@@ -178,6 +183,7 @@ function InstallmentsPage() {
               return true;
             }}
           >
+            <PersonField value={personId} onChange={setPersonId} />
             <Field label="Descrição">
               <Input
                 value={description}
@@ -340,6 +346,7 @@ function InstallmentsPage() {
                       {plan.description}
                     </button>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <PersonBadge id={plan.person_id} />
                       <Badge variant={info.done ? "success" : "info"}>
                         {info.done ? "Quitado" : "Em andamento"}
                       </Badge>
@@ -488,10 +495,12 @@ function InstallmentsPage() {
             card_id: editCardId === NONE ? null : editCardId,
             installment_value: value,
             installments_count: installments,
+            person_id: editPersonId || null,
           });
           return true;
         }}
       >
+        <PersonField value={editPersonId} onChange={setEditPersonId} />
         <Field label="Descrição">
           <Input
             value={editDescription}

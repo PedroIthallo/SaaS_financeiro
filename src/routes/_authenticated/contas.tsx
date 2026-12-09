@@ -13,6 +13,7 @@ import {
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { PersonBadge, PersonField } from "@/components/family/person-field";
 import { PageHeader } from "@/components/ui-kit/page-header";
 import { EmptyState, Panel } from "@/components/ui-kit/panel";
 import { ListSkeleton } from "@/components/ui-kit/skeletons";
@@ -62,6 +63,7 @@ function AccountsPage() {
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState("");
   const [name, setName] = useState("");
   const [institution, setInstitution] = useState("");
   const [type, setType] = useState<AccountType>("CHECKING");
@@ -112,6 +114,7 @@ function AccountsPage() {
 
   function reset() {
     setEditingId(null);
+    setPersonId("");
     setName("");
     setInstitution("");
     setType("CHECKING");
@@ -138,6 +141,7 @@ function AccountsPage() {
 
   function openEdit(account: Account) {
     setEditingId(account.id);
+    setPersonId(account.person_id ?? "");
     setName(account.name);
     setInstitution(account.institution ?? "");
     setType(account.type);
@@ -206,6 +210,7 @@ function AccountsPage() {
                   initial_balance: moveFromParent ? 0 : initialValue,
                   is_savings: mode === "VAULT" ? true : isSavings,
                   parent_account_id: mode === "VAULT" ? parentId : null,
+                  person_id: personId || null,
                   yield_rate: yieldRate.trim() ? parseAmountInput(yieldRate) : null,
                 });
                 if (moveFromParent) {
@@ -225,6 +230,7 @@ function AccountsPage() {
                 return true;
               }}
             >
+              <PersonField value={personId} onChange={setPersonId} />
               <Field label="O que você está cadastrando?">
                 <Select value={mode} onValueChange={(v) => setMode(v as "ACCOUNT" | "VAULT")}>
                   <SelectTrigger>
@@ -412,7 +418,10 @@ function AccountsPage() {
                   <li key={account.id} className="py-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-medium">{account.name}</p>
+                        <p className="flex flex-wrap items-center gap-2 font-medium">
+                          {account.name}
+                          <PersonBadge id={account.person_id} />
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {ACCOUNT_TYPE_LABEL[account.type]}
                           {account.institution ? ` · ${account.institution}` : ""}
@@ -474,6 +483,7 @@ function AccountsPage() {
                               <div className="flex min-w-0 items-center gap-2">
                                 <PiggyBank className="size-4 shrink-0 text-brand" aria-hidden />
                                 <span className="truncate text-sm font-medium">{vault.name}</span>
+                                <PersonBadge id={vault.person_id} />
                                 <Badge variant="muted">Cofre</Badge>
                                 {monthlyYield(balance, vault.yield_rate) > 0 ? (
                                   <span className="hidden text-xs text-income sm:inline">
