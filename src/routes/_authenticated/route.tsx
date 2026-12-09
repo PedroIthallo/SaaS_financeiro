@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
+import { TermsGate } from "@/components/legal/terms-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { supabase } from "@/integrations/supabase/client";
 import { pendingInvite } from "@/lib/api/family";
@@ -14,8 +15,10 @@ export const Route = createFileRoute("/_authenticated")({
     return { user: data.user };
   },
   component: () => (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <TermsGate>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </TermsGate>
   ),
 });
