@@ -10,6 +10,6 @@ export const LEGAL = {
   contactEmail: "[PREENCHER: e-mail para contato e para o encarregado de dados]",
   dpoName: "[PREENCHER: nome do encarregado (pode ser o próprio responsável)]",
   /** Mude ao alterar o texto: todos os usuários precisarão aceitar de novo. */
-  version: "2026-12-09",
-  updatedAt: "9 de dezembro de 2026",
+  version: "2026-12-11",
+  updatedAt: "11 de dezembro de 2026",
 } as const;

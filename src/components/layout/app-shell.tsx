@@ -6,6 +6,7 @@ import {
   BarChart3,
   CreditCard,
   FileText,
+  Inbox,
   Layers,
   LayoutDashboard,
   LineChart,
@@ -47,6 +48,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRecurringAutoSync } from "@/lib/api/recurring-sync";
 import { useProfile } from "@/lib/api/queries";
 import { useWorkspace } from "@/lib/api/family";
+import { useAutoSheetSync } from "@/lib/sheets/use-sheets";
 import { setPersonView, usePeople, usePersonView } from "@/lib/api/people";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +66,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Dia a dia",
     items: [
       { to: "/lancamentos", label: "Lançamentos", icon: ArrowLeftRight },
+      { to: "/caixa-de-entrada", label: "Caixa de entrada", icon: Inbox },
       { to: "/contas", label: "Contas", icon: Wallet },
       { to: "/cartoes", label: "Cartões", icon: CreditCard },
       { to: "/recorrentes", label: "Recorrências", icon: Repeat },
@@ -229,6 +232,7 @@ function CommandMenu({
 export function AppShell({ children }: { children: ReactNode }) {
   useRecurringAutoSync();
   const workspace = useWorkspace();
+  useAutoSheetSync();
   const { people, hasFamily, nameOf } = usePeople();
   const personView = usePersonView();
   useEffect(() => {

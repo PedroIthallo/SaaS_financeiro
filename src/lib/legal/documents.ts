@@ -28,6 +28,7 @@ export const TERMS_OF_USE: LegalSection[] = [
     paragraphs: [
       "É necessário ter 18 anos completos ou, se menor, estar assistido(a) por responsável legal. Você deve fornecer informações verdadeiras e mantê-las atualizadas.",
       "Você é responsável por manter em sigilo sua senha e o acesso ao e-mail ou à conta Google usados no login, e por toda atividade realizada na sua conta. Avise-nos imediatamente se suspeitar de acesso indevido.",
+      "Se você usar a planilha de lançamentos, mantenha-a privada e compartilhada só com quem deve ter acesso, e não registre nela senhas nem dados de cartão.",
       "Não informe no serviço senhas bancárias, códigos de segurança (CVV) ou números completos de cartão. O serviço não precisa desses dados.",
     ],
   },
@@ -135,6 +136,7 @@ export const PRIVACY_POLICY: LegalSection[] = [
       "Compartilhamos dados apenas com prestadores necessários ao funcionamento, que os tratam em nosso nome: banco de dados e autenticação (Supabase), hospedagem da aplicação (Vercel), login social (Google) e provedor de inteligência artificial do assistente (atualmente Google Gemini, via API).",
       "Para o assistente, enviamos ao provedor de IA o texto da conversa e um resumo dos seus dados do período consultado (saldos, lançamentos, categorias, metas e orçamento). Não enviamos sua senha. Configuramos o uso por API, sem finalidade de publicidade; consulte as condições do provedor para saber como ele trata os dados.",
       "Cotações: ao pesquisar ou acompanhar um ativo, o código do ativo (por exemplo, PETR4) é consultado em fonte pública de cotações. Não enviamos seus dados pessoais nem seus valores.",
+      "Planilha de lançamentos (opcional): se você conectar uma planilha do Google Planilhas, o serviço lê as linhas de lançamento dessa planilha e escreve nela apenas o status de cada linha. O conteúdo da planilha fica sob as regras do Google e do titular da planilha; quem tem permissão de edição nela pode propor lançamentos, que só entram na conta depois de confirmados na Caixa de entrada. Você pode desconectar a planilha a qualquer momento.",
       "Conta familiar: os dados financeiros da conta ficam visíveis aos familiares convidados pelo titular, conforme a permissão que ele definiu.",
       "Também podemos divulgar dados quando exigido por lei, ordem judicial ou autoridade competente.",
     ],
