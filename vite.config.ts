@@ -10,6 +10,30 @@ import tsConfigPaths from "vite-tsconfig-paths";
 //   automaticamente o preset "vercel"; localmente usa o preset Node.
 //   Para forçar outro alvo, defina NITRO_PRESET (ex.: node-server, cloudflare-module).
 // - Variáveis VITE_* são expostas ao navegador pelo próprio Vite.
+// Cabeçalhos de segurança aplicados a todas as respostas.
+const SUPABASE_HOST = "kwmogmzfmtkgouafnvhv.supabase.co";
+const CSP = [
+  "default-src 'self'",
+  // 'unsafe-inline': o React Start injeta scripts de hidratação e o tema usa um script inline.
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  `img-src 'self' data: blob: https:`,
+  `connect-src 'self' https://${SUPABASE_HOST} wss://${SUPABASE_HOST}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
+const SECURITY_HEADERS = {
+  "Content-Security-Policy": CSP,
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=()",
+};
+
 export default defineConfig(({ command }) => ({
   resolve: {
     alias: { "@": `${process.cwd()}/src` },
@@ -43,7 +67,9 @@ export default defineConfig(({ command }) => ({
         client: { files: ["**/server/**"], specifiers: ["server-only"] },
       },
     }),
-    ...(command === "build" ? [nitro()] : []),
+    ...(command === "build"
+      ? [nitro({ routeRules: { "/**": { headers: SECURITY_HEADERS } } })]
+      : []),
     viteReact(),
   ],
 }));

@@ -43,7 +43,7 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       ];
       const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Defina as variáveis no arquivo .env (veja .env.example).`;
       console.error(`[Supabase] ${message}`);
-      throw new Error(message);
+      throw new Error('Serviço temporariamente indisponível.');
     }
     
     const request = getRequest();

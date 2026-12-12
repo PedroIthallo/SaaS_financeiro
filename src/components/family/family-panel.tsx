@@ -113,7 +113,7 @@ export function FamilyPanel() {
                   <p className="truncate text-xs text-muted-foreground">
                     {invite.member_id
                       ? `Entrou como ${invite.member_name || "familiar"}`
-                      : inviteUrl(invite.token)}
+                      : `Expira em ${new Date(invite.expires_at).toLocaleDateString("pt-BR")} · ${inviteUrl(invite.token)}`}
                   </p>
                 </div>
                 <label className="flex items-center gap-2 text-sm">

@@ -25,3 +25,6 @@ export const SHEET_COLUMNS = [
 export const SHEET_HEADERS: string[] = SHEET_COLUMNS.map((c) => c.header);
 export const SHEET_LAST_COLUMN = "H";
 export const STATUS_IN_INBOX = "Na caixa de entrada";
+
+/** Célula onde o dono da planilha cola o código de verificação (prova de que a planilha é dele). */
+export const PROOF_CELL = "J1";

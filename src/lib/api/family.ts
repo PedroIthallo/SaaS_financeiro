@@ -13,6 +13,7 @@ export interface FamilyInvite {
   member_name: string | null;
   accepted_at: string | null;
   created_at: string;
+  expires_at: string;
   owner_id: string;
 }
 

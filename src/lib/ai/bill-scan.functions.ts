@@ -1,11 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
 const inputSchema = z.object({
-  filename: z.string().min(1),
-  mimeType: z.string().min(1),
-  /** data URL: data:<mime>;base64,<data> */
-  fileData: z.string().min(20),
+  filename: z.string().min(1).max(200),
+  mimeType: z.enum(["image/png", "image/jpeg", "image/webp", "application/pdf"]),
+  /** data URL: data:<mime>;base64,<data> (até ~5 MB) */
+  fileData: z
+    .string()
+    .min(20)
+    .max(7_000_000)
+    .regex(/^data:(image\/(png|jpeg|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/),
 });
 
 export interface BillScanResult {
@@ -26,8 +32,11 @@ date é a data de vencimento em formato ISO yyyy-mm-dd.
 description é curta, ex. "Energia - Equatorial".`;
 
 export const scanBill = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
-  .handler(async ({ data }): Promise<BillScanResult> => {
+  .handler(async ({ data, context }): Promise<BillScanResult> => {
+    const { enforceRateLimit } = await import("@/lib/security/rate-limit.server");
+    await enforceRateLimit(context.supabase, "bill-scan", 20, 3600);
     const { aiConfig } = await import("./provider.server");
     const ai = aiConfig();
     if (!ai.apiKey) throw new Error("Leitura automática indisponível no momento.");
@@ -54,6 +63,7 @@ export const scanBill = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         model: ai.visionModel,
+        max_tokens: 400,
         messages: [
           { role: "system", content: SYSTEM },
           { role: "user", content },
@@ -64,11 +74,9 @@ export const scanBill = createServerFn({ method: "POST" })
     if (!response.ok) {
       const body = await response.text();
       if (response.status === 429) throw new Error("Muitas leituras seguidas. Tente em instantes.");
-      if (response.status === 401 || response.status === 403)
-        throw new Error("Chave de IA inválida ou sem permissão. Verifique OPENAI_API_KEY.");
-      if (response.status === 402)
-        throw new Error("Créditos de IA esgotados. Adicione créditos para continuar.");
-      console.error("bill scan failed", response.status, body);
+      console.error("bill scan failed", response.status, body.slice(0, 300));
+      if (response.status === 401 || response.status === 402 || response.status === 403)
+        throw new Error("A leitura automática está indisponível no momento. Preencha manualmente.");
       throw new Error("Não foi possível ler o arquivo. Tente outra foto ou preencha manualmente.");
     }
 

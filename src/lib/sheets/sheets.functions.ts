@@ -2,11 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SHEET_HEADERS, SHEET_LAST_COLUMN, SHEET_NAME, STATUS_IN_INBOX } from "./sheet-template";
+import {
+  PROOF_CELL,
+  SHEET_HEADERS,
+  SHEET_LAST_COLUMN,
+  SHEET_NAME,
+  STATUS_IN_INBOX,
+} from "./sheet-template";
 
 export interface SheetStatus {
   configured: boolean;
   serviceEmail: string;
+  /** Código para colar na célula J1 da aba Lançamentos. */
+  proofCode: string;
 }
 
 export interface SyncResult {
@@ -70,11 +78,42 @@ const clean = (value: string | undefined, max: number) => (value ?? "").trim().s
 
 export const getSheetStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async (): Promise<SheetStatus> => {
-    const { serviceAccount } = await import("./google.server");
+  .handler(async ({ context }): Promise<SheetStatus> => {
+    const { serviceAccount, proofCode } = await import("./google.server");
     const account = serviceAccount();
-    return { configured: account.configured, serviceEmail: account.email };
+    const { data } = await context.supabase.rpc("active_workspace" as never);
+    return {
+      configured: account.configured,
+      serviceEmail: account.email,
+      proofCode: account.configured && data ? proofCode(String(data)) : "",
+    };
   });
+
+/** Só quem pode editar mexe na planilha; o limite de uso protege a cota do Google. */
+async function guard(
+  supabase: { rpc: (fn: never, args?: never) => PromiseLike<{ data: unknown }> },
+  bucket: string,
+  max: number,
+) {
+  const { data: canWrite } = await supabase.rpc("can_write_workspace" as never);
+  if (canWrite !== true) throw new Error("Você tem acesso somente leitura nesta conta.");
+  const { enforceRateLimit } = await import("@/lib/security/rate-limit.server");
+  await enforceRateLimit(supabase as never, bucket, max, 3600);
+}
+
+async function checkProof(
+  supabase: { rpc: (fn: never, args?: never) => PromiseLike<{ data: unknown }> },
+  rows: string[][],
+) {
+  const { proofCode } = await import("./google.server");
+  const { data: workspace } = await supabase.rpc("active_workspace" as never);
+  const expected = proofCode(String(workspace));
+  if ((rows[0]?.[9] ?? "").trim() !== expected) {
+    throw new Error(
+      `Para provar que a planilha é sua, cole este código na célula ${PROOF_CELL} da aba "${SHEET_NAME}": ${expected}`,
+    );
+  }
+}
 
 export const connectSheet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -82,14 +121,21 @@ export const connectSheet = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const id = spreadsheetId(data.url);
     if (!id) throw new Error("Esse não parece um link de planilha do Google.");
+    await guard(context.supabase as never, "sheet-connect", 15);
     const google = await import("./google.server");
 
+    // Nada é escrito na planilha antes de provar que ela é sua (código na célula J1).
     const titles = await google.sheetTitles(id);
-    if (!titles.includes(SHEET_NAME)) await google.addSheet(id, SHEET_NAME);
-
+    if (!titles.includes(SHEET_NAME)) {
+      throw new Error(
+        `Crie na planilha uma aba chamada "${SHEET_NAME}" e cole o código de verificação na célula ${PROOF_CELL}.`,
+      );
+    }
     const rows = await google.readRows(id, SHEET_NAME);
-    const header = (rows[0] ?? []).map((cell) => cell.trim());
-    if (header.length === 0) {
+    await checkProof(context.supabase as never, rows);
+
+    const header = (rows[0] ?? []).slice(0, SHEET_HEADERS.length).map((cell) => cell.trim());
+    if (header.every((cell) => !cell)) {
       await google.writeCells(id, SHEET_NAME, [
         { range: `A1:${SHEET_LAST_COLUMN}1`, values: [SHEET_HEADERS] },
       ]);
@@ -127,6 +173,7 @@ export const syncSheet = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<SyncResult> => {
     const { createHash } = await import("node:crypto");
     const google = await import("./google.server");
+    await guard(context.supabase as never, "sheet-sync", 40);
 
     const { data: connection, error: connError } = await context.supabase
       .from("sheet_connections" as never)
@@ -153,6 +200,7 @@ export const syncSheet = createServerFn({ method: "POST" })
       if (wrong.length > 0) {
         throw new Error(`Cabeçalho fora do modelo: ${wrong.join(", ")}.`);
       }
+      await checkProof(context.supabase as never, rows);
 
       const result: SyncResult = { imported: 0, errors: 0, skipped: 0 };
       const entries: Record<string, unknown>[] = [];

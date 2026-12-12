@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
 export type QuotePoint = { t: number; price: number };
 
 export type QuoteResult = {
@@ -132,6 +134,7 @@ async function fetchInBrl(
 
 /** Cotação e gráfico de um ativo. */
 export const getQuote = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
     z
       .object({
@@ -155,6 +158,7 @@ function downsample(values: number[], max: number) {
 
 /** Cotações resumidas (com mini-gráfico de 5 dias) de vários ativos de uma vez. */
 export const getQuotes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ symbols: z.array(symbolSchema).max(30) }).parse(input))
   .handler(async ({ data }): Promise<QuotesBatch> => {
     const unique = [...new Set(data.symbols.map((s) => s.toUpperCase()))];
@@ -188,6 +192,7 @@ export type SymbolSuggestion = {
 
 /** Sugestões de ativos (B3 e cripto) a partir do que o usuário digita. */
 export const searchSymbols = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ q: z.string().trim().min(2).max(40) }).parse(input))
   .handler(async ({ data }): Promise<SymbolSuggestion[]> => {
     const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(

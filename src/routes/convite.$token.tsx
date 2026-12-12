@@ -8,7 +8,13 @@ import { acceptInvite, pendingInvite } from "@/lib/api/family";
 
 export const Route = createFileRoute("/convite/$token")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Convite — SaasFin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Convite — SaasFin" },
+      { name: "robots", content: "noindex" },
+      { name: "referrer", content: "no-referrer" },
+    ],
+  }),
   component: InvitePage,
 });
 
@@ -17,6 +23,12 @@ function InvitePage() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{
+    owner_name: string;
+    can_edit: boolean;
+    state: "ok" | "used" | "expired";
+  } | null>(null);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
 
   useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => {
@@ -25,6 +37,11 @@ function InvitePage() {
         void navigate({ to: "/auth", replace: true });
       } else {
         setReady(true);
+        void supabase.rpc("invite_preview" as never, { p_token: token } as never).then((res) => {
+          const row = (res.data as unknown as NonNullable<typeof preview>[] | null)?.[0] ?? null;
+          setPreview(row);
+          setPreviewLoaded(true);
+        });
       }
     });
   }, [token, navigate]);
@@ -45,29 +62,54 @@ function InvitePage() {
     }
   }
 
-  if (!ready) return null;
+  if (!ready || !previewLoaded) return null;
+
+  const unavailable = !preview
+    ? "Este convite não existe ou foi removido."
+    : preview.state === "expired"
+      ? "Este convite expirou. Peça um novo ao titular."
+      : preview.state === "used"
+        ? "Este convite já foi usado."
+        : null;
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6">
       <h1 className="text-2xl font-semibold">Você recebeu um convite</h1>
-      <p className="text-muted-foreground">
-        Ao aceitar, você passa a trabalhar na conta financeira de quem te convidou, vendo os mesmos
-        lançamentos, contas e metas. Enquanto estiver nela, você não vê os seus próprios dados; dá
-        para sair dela a qualquer momento em Configurações.
-      </p>
-      <div className="flex gap-3">
-        <Button onClick={accept} disabled={busy}>
-          Aceitar convite
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            pendingInvite.clear();
-            void navigate({ to: "/dashboard" });
-          }}
-        >
-          Agora não
-        </Button>
-      </div>
+      {unavailable ? (
+        <>
+          <p className="text-muted-foreground">{unavailable}</p>
+          <Button onClick={() => void navigate({ to: "/dashboard" })}>Ir para o app</Button>
+        </>
+      ) : (
+        <>
+          <p className="text-muted-foreground">
+            <strong className="text-foreground">{preview?.owner_name}</strong> convidou você para
+            trabalhar na conta financeira dela(e).{" "}
+            {preview?.can_edit
+              ? "Você poderá ver e editar os lançamentos."
+              : "Você poderá apenas ver (somente leitura)."}{" "}
+            Se você não conhece essa pessoa, não aceite.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Enquanto estiver nela, você não vê os seus próprios dados; dá para sair a qualquer
+            momento em Configurações.
+          </p>
+          <div className="flex gap-3">
+            <Button onClick={accept} disabled={busy}>
+              Aceitar convite
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                pendingInvite.clear();
+                void navigate({ to: "/dashboard" });
+              }}
+            >
+              Agora não
+            </Button>
+          </div>
+        </>
+      )}
     </main>
   );
 }

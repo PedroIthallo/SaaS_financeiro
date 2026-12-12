@@ -1,6 +1,4 @@
-import { createSign } from "node:crypto";
-
-import { SHEET_LAST_COLUMN } from "./sheet-template";
+import { createHmac, createSign } from "node:crypto";
 
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 let cached: { token: string; expires: number } | null = null;
@@ -72,7 +70,7 @@ export async function sheetTitles(id: string): Promise<string[]> {
 
 export async function readRows(id: string, sheet: string): Promise<string[][]> {
   const data = await google<{ values?: string[][] }>(
-    `${id}/values/${q(sheet)}!A1:${SHEET_LAST_COLUMN}1000?valueRenderOption=FORMATTED_VALUE`,
+    `${id}/values/${q(sheet)}!A1:J1000?valueRenderOption=FORMATTED_VALUE`,
   );
   return data.values ?? [];
 }
@@ -100,4 +98,13 @@ export async function addSheet(id: string, title: string) {
     method: "POST",
     body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }),
   });
+}
+
+/** Código de verificação do espaço de trabalho: só quem o recebeu do app consegue colá-lo na planilha. */
+export function proofCode(workspaceId: string): string {
+  const { key } = serviceAccount();
+  const digest = createHmac("sha256", key || "sem-chave")
+    .update(`sheet-proof:${workspaceId}`)
+    .digest("hex");
+  return `saasfin-${digest.slice(0, 20)}`;
 }

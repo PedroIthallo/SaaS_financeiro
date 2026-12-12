@@ -14,7 +14,7 @@ import {
   useSheetStatus,
   useSyncSheet,
 } from "@/lib/sheets/use-sheets";
-import { SHEET_COLUMNS, SHEET_HEADERS, SHEET_NAME } from "@/lib/sheets/sheet-template";
+import { PROOF_CELL, SHEET_COLUMNS, SHEET_HEADERS, SHEET_NAME } from "@/lib/sheets/sheet-template";
 
 async function copy(text: string, message: string) {
   try {
@@ -31,7 +31,8 @@ function TemplatePreview() {
       <p className="text-sm font-semibold">Modelo da planilha</p>
       <p className="text-xs text-muted-foreground">
         Crie uma aba chamada <strong>{SHEET_NAME}</strong> com estas colunas, nesta ordem, na linha
-        1. Não mude os nomes. Os dados começam na linha 2.
+        1. Não mude os nomes. Os dados começam na linha 2. A célula J1 é reservada para o código de
+        verificação.
       </p>
       <div className="overflow-x-auto rounded-md border border-border">
         <table className="w-full text-left text-xs">
@@ -176,6 +177,29 @@ export function SheetPanel() {
               </Field>
             </form>
           )}
+
+          {!conn && status.data?.proofCode ? (
+            <div className="space-y-1 rounded-lg border border-border p-3 text-sm">
+              <p className="font-medium">Prova de que a planilha é sua</p>
+              <p className="text-xs text-muted-foreground">
+                Na aba <strong>{SHEET_NAME}</strong>, cole este código na célula{" "}
+                <strong>{PROOF_CELL}</strong> antes de conectar. Isso impede que alguém conecte a
+                planilha de outra pessoa.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                  {status.data.proofCode}
+                </code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void copy(status.data?.proofCode ?? "", "Código copiado")}
+                >
+                  <ClipboardCopy aria-hidden /> Copiar
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           {status.data?.serviceEmail ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
