@@ -25,6 +25,7 @@ function InvitePage() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{
     owner_name: string;
+    owner_email: string | null;
     can_edit: boolean;
     state: "ok" | "used" | "expired";
   } | null>(null);
@@ -83,8 +84,9 @@ function InvitePage() {
       ) : (
         <>
           <p className="text-muted-foreground">
-            <strong className="text-foreground">{preview?.owner_name}</strong> convidou você para
-            trabalhar na conta financeira dela(e).{" "}
+            <strong className="text-foreground">{preview?.owner_name}</strong>
+            {preview?.owner_email ? ` (${preview.owner_email})` : ""} convidou você para trabalhar
+            na conta financeira dela(e).{" "}
             {preview?.can_edit
               ? "Você poderá ver e editar os lançamentos."
               : "Você poderá apenas ver (somente leitura)."}{" "}

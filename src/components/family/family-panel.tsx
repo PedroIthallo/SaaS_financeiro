@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { supabase } from "@/integrations/supabase/client";
 import {
   inviteUrl,
   leaveFamily,
@@ -66,10 +65,7 @@ export function FamilyPanel() {
 
   async function createInvite(event: React.FormEvent) {
     event.preventDefault();
-    const { data } = await supabase.auth.getUser();
-    const meta = data.user?.user_metadata as { full_name?: string; name?: string } | undefined;
-    const ownerName = meta?.full_name ?? meta?.name ?? data.user?.email?.split("@")[0] ?? "";
-    const invite = await create.mutateAsync({ label: label.trim(), canEdit, ownerName });
+    const invite = await create.mutateAsync({ label: label.trim(), canEdit });
     setLabel("");
     void copy(inviteUrl(invite.token));
   }

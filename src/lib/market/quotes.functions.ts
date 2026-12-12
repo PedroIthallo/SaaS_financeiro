@@ -3,6 +3,11 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+async function limitQuotes(supabase: unknown) {
+  const { enforceRateLimit } = await import("@/lib/security/rate-limit.server");
+  await enforceRateLimit(supabase as never, "quotes", 3000, 3600);
+}
+
 export type QuotePoint = { t: number; price: number };
 
 export type QuoteResult = {
@@ -143,7 +148,8 @@ export const getQuote = createServerFn({ method: "GET" })
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<QuoteResult> => {
+  .handler(async ({ data, context }): Promise<QuoteResult> => {
+    await limitQuotes(context.supabase);
     return fetchInBrl(data.symbol, data.range, INTERVAL[data.range] ?? "5m");
   });
 
@@ -160,7 +166,8 @@ function downsample(values: number[], max: number) {
 export const getQuotes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ symbols: z.array(symbolSchema).max(30) }).parse(input))
-  .handler(async ({ data }): Promise<QuotesBatch> => {
+  .handler(async ({ data, context }): Promise<QuotesBatch> => {
+    await limitQuotes(context.supabase);
     const unique = [...new Set(data.symbols.map((s) => s.toUpperCase()))];
     const rate = fetchChart("USDBRL=X", "1d", "5m").then((r) => r.price);
     rate.catch(() => undefined);
@@ -194,7 +201,8 @@ export type SymbolSuggestion = {
 export const searchSymbols = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ q: z.string().trim().min(2).max(40) }).parse(input))
-  .handler(async ({ data }): Promise<SymbolSuggestion[]> => {
+  .handler(async ({ data, context }): Promise<SymbolSuggestion[]> => {
+    await limitQuotes(context.supabase);
     const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
       data.q,
     )}&quotesCount=15&newsCount=0&lang=pt-BR&region=BR`;

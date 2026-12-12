@@ -148,11 +148,10 @@ export const connectSheet = createServerFn({ method: "POST" })
       }
     }
 
-    const { error } = await context.supabase
-      .from("sheet_connections" as never)
-      .upsert({ spreadsheet_id: id, sheet_name: SHEET_NAME, last_error: null } as never, {
-        onConflict: "user_id",
-      });
+    const { error } = await context.supabase.rpc(
+      "save_sheet_connection" as never,
+      { p_spreadsheet_id: id } as never,
+    );
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -195,12 +194,12 @@ export const syncSheet = createServerFn({ method: "POST" })
 
     try {
       const rows = await google.readRows(conn.spreadsheet_id, conn.sheet_name);
+      await checkProof(context.supabase as never, rows);
       const header = (rows[0] ?? []).map((cell) => cell.trim());
       const wrong = SHEET_HEADERS.filter((name, index) => header[index] !== name);
       if (wrong.length > 0) {
         throw new Error(`Cabeçalho fora do modelo: ${wrong.join(", ")}.`);
       }
-      await checkProof(context.supabase as never, rows);
 
       const result: SyncResult = { imported: 0, errors: 0, skipped: 0 };
       const entries: Record<string, unknown>[] = [];

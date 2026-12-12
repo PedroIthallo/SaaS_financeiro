@@ -20,7 +20,9 @@ function download(content: BlobPart, filename: string, mime: string) {
 }
 
 function escapeCsv(value: unknown): string {
-  const text = value == null ? "" : String(value);
+  let text = value == null ? "" : String(value);
+  // Neutraliza fórmulas (=, +, -, @) para que o Excel/Planilhas não as execute ao abrir o CSV.
+  if (/^[=+\-@\t\r]/.test(text) && Number.isNaN(Number(text))) text = `'${text}`;
   return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

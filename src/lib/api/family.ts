@@ -70,13 +70,12 @@ export function useFamilyInvites() {
 export function useCreateInvite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { label: string; canEdit: boolean; ownerName: string }) => {
+    mutationFn: async (input: { label: string; canEdit: boolean }) => {
       const { data, error } = await supabase
         .from("family_invites" as never)
         .insert({
           label: input.label || null,
           can_edit: input.canEdit,
-          owner_name: input.ownerName || null,
         } as never)
         .select("*")
         .single();
