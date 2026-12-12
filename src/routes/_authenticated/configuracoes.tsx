@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/ui-kit/confirm-dialog";
 import { Field, FormDialog } from "@/components/ui-kit/form-dialog";
+import { DeleteAccountPanel } from "@/components/family/delete-account-panel";
 import { SheetPanel } from "@/components/family/sheet-panel";
 import { FamilyPanel } from "@/components/family/family-panel";
 import { PageHeader } from "@/components/ui-kit/page-header";
@@ -237,6 +238,8 @@ function SettingsPage() {
           </div>
         )}
       </Panel>
+
+      <DeleteAccountPanel />
     </div>
   );
 }

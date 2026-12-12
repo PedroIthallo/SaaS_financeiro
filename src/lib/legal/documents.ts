@@ -83,7 +83,7 @@ export const TERMS_OF_USE: LegalSection[] = [
   {
     title: "11. Encerramento",
     paragraphs: [
-      "Você pode parar de usar o serviço a qualquer momento e solicitar a exclusão da sua conta e dos seus dados pelo canal de contato, conforme a Política de Privacidade. Após o encerramento, o acesso é desativado e os dados são eliminados nos prazos indicados naquela política, ressalvadas obrigações legais de guarda.",
+      "Você pode parar de usar o serviço a qualquer momento e excluir sua conta e seus dados em Configurações → Excluir minha conta (ou solicitar pelo canal de contato), conforme a Política de Privacidade. Após o encerramento, o acesso é desativado e os dados são eliminados nos prazos indicados naquela política, ressalvadas obrigações legais de guarda.",
     ],
   },
   {
@@ -166,7 +166,7 @@ export const PRIVACY_POLICY: LegalSection[] = [
     title: "8. Seus direitos (LGPD, art. 18)",
     paragraphs: [
       "Você pode solicitar, a qualquer momento: confirmação de que tratamos seus dados; acesso; correção de dados incompletos ou desatualizados; anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desconformidade; portabilidade; informação sobre com quem compartilhamos; eliminação dos dados tratados com base no consentimento; e revogação do consentimento.",
-      "Você pode exportar seus dados em Relatórios. Demais pedidos, inclusive exclusão da conta, devem ser enviados ao contato indicado no item 1; responderemos em prazo razoável e, no máximo, em 15 dias, conforme a regulamentação aplicável.",
+      "Você pode exportar seus dados em Relatórios e excluir sua conta e seus dados a qualquer momento em Configurações → Excluir minha conta. Demais pedidos devem ser enviados ao contato indicado no item 1; responderemos em prazo razoável e, no máximo, em 15 dias, conforme a regulamentação aplicável.",
       "Revogar o consentimento para o tratamento essencial ao serviço (como o armazenamento dos seus lançamentos) implica a impossibilidade de continuar usando o serviço. O assistente de IA é um recurso opcional: você pode deixar de usá-lo.",
       "Decisões automatizadas: o assistente apenas sugere informações e lançamentos; nenhuma decisão com efeito jurídico sobre você é tomada automaticamente. Você pode pedir revisão e explicações (art. 20).",
       "Se entender que seus direitos não foram atendidos, você pode reclamar à ANPD (gov.br/anpd).",
