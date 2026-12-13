@@ -209,13 +209,16 @@ function InboxPage() {
             message="Nada aguardando. Importe um extrato ou conecte uma planilha em Configurações."
           />
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="space-y-3">
             {entries.map((entry) => {
               const info = resolve(entry);
               const list = options[entry.kind];
               const target = info.card ? `Cartão ${info.card.name}` : info.account?.name;
               return (
-                <li key={entry.id} className="space-y-2 py-3">
+                <li
+                  key={entry.id}
+                  className="space-y-3 rounded-3xl border border-border bg-background/60 p-4"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">

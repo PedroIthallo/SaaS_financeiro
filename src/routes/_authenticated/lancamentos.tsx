@@ -426,108 +426,154 @@ function TransactionsPage() {
             onAction={openNew}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                <tr>
-                  <th className="py-3 pr-3">Data</th>
-                  <th className="pr-3">Descrição</th>
-                  <th className="hidden pr-3 md:table-cell">Categoria</th>
-                  <th className="hidden pr-3 sm:table-cell">Tipo</th>
-                  <th className="text-right">Valor</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((tx) => (
-                  <tr key={tx.id} className="transition-colors hover:bg-muted/50">
-                    <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
-                      {formatDate(tx.date)}
-                    </td>
-                    <td className="pr-3 font-medium">
-                      {tx.description} <PersonBadge id={tx.person_id} />
-                      {tx.recurring_rule_id && !tx.paid && (
-                        <Badge variant="warning" className="ml-2">
+          <>
+            <ul className="divide-y divide-border md:hidden">
+              {rows.map((tx) => (
+                <li key={tx.id} className="flex items-center gap-3 py-3">
+                  <span
+                    className={cn(
+                      "flex size-11 shrink-0 items-center justify-center rounded-2xl text-sm font-extrabold",
+                      tx.kind === "INCOME"
+                        ? "bg-success-soft text-success-soft-foreground"
+                        : "bg-secondary text-secondary-foreground",
+                    )}
+                    aria-hidden
+                  >
+                    {(categoryName(tx.category_id) || tx.description).slice(0, 1).toUpperCase()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(tx)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span className="block truncate text-[15px] font-bold">
+                      {tx.description}{" "}
+                      {tx.recurring_rule_id && !tx.paid ? (
+                        <Badge variant="warning" className="ml-1">
                           Previsto
                         </Badge>
-                      )}
-                    </td>
-                    <td className="hidden pr-3 text-muted-foreground md:table-cell">
-                      {categoryName(tx.category_id)}
-                    </td>
-                    <td className="hidden pr-3 sm:table-cell">
-                      <Badge
-                        variant={
-                          tx.kind === "INCOME"
-                            ? "success"
-                            : tx.kind === "TRANSFER"
-                              ? "info"
-                              : "muted"
-                        }
-                      >
-                        {tx.kind === "INCOME"
-                          ? "Receita"
-                          : tx.kind === "EXPENSE"
-                            ? tx.nature === "FIXED"
-                              ? "Fixa"
-                              : "Pontual"
-                            : "Transferência"}
-                      </Badge>
-                    </td>
-                    <td
-                      className={cn(
-                        "text-numeric pr-2 text-right font-medium whitespace-nowrap",
-                        tx.kind === "INCOME" && "text-income",
-                      )}
-                    >
-                      {tx.kind === "EXPENSE" ? "-" : tx.kind === "INCOME" ? "+" : ""}
-                      {formatCurrency(tx.amount)}
-                    </td>
-                    <td className="no-print text-right whitespace-nowrap">
-                      {tx.recurring_rule_id && (
-                        <Button
-                          variant={tx.paid ? "ghost" : "outline"}
-                          size="sm"
-                          className="mr-1"
-                          disabled={upsert.isPending}
-                          onClick={() => upsert.mutate({ id: tx.id, paid: !tx.paid })}
-                        >
-                          <CheckCircle2 className="size-4" />
-                          {tx.paid
-                            ? "Desfazer"
-                            : tx.kind === "INCOME"
-                              ? "Marcar recebido"
-                              : "Marcar pago"}
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Editar ${tx.description}`}
-                        onClick={() => openEdit(tx)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <ConfirmDialog
-                        title="Excluir este registro?"
-                        description="Essa ação não pode ser desfeita."
-                        onConfirm={() => remove.mutate(tx.id)}
-                        trigger={
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Excluir ${tx.description}`}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        }
-                      />
-                    </td>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {formatDate(tx.date)} · {categoryName(tx.category_id) || "Sem categoria"}
+                      <PersonBadge id={tx.person_id} />
+                    </span>
+                  </button>
+                  <span
+                    className={cn(
+                      "text-numeric shrink-0 text-[15px] font-extrabold",
+                      tx.kind === "INCOME" && "text-income",
+                    )}
+                  >
+                    {tx.kind === "EXPENSE" ? "-" : tx.kind === "INCOME" ? "+" : ""}
+                    {formatCurrency(tx.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-sm">
+                <thead className="border-b border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  <tr>
+                    <th className="py-3 pr-3">Data</th>
+                    <th className="pr-3">Descrição</th>
+                    <th className="hidden pr-3 md:table-cell">Categoria</th>
+                    <th className="hidden pr-3 sm:table-cell">Tipo</th>
+                    <th className="text-right">Valor</th>
+                    <th />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map((tx) => (
+                    <tr key={tx.id} className="transition-colors hover:bg-muted/50">
+                      <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
+                        {formatDate(tx.date)}
+                      </td>
+                      <td className="pr-3 font-medium">
+                        {tx.description} <PersonBadge id={tx.person_id} />
+                        {tx.recurring_rule_id && !tx.paid && (
+                          <Badge variant="warning" className="ml-2">
+                            Previsto
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="hidden pr-3 text-muted-foreground md:table-cell">
+                        {categoryName(tx.category_id)}
+                      </td>
+                      <td className="hidden pr-3 sm:table-cell">
+                        <Badge
+                          variant={
+                            tx.kind === "INCOME"
+                              ? "success"
+                              : tx.kind === "TRANSFER"
+                                ? "info"
+                                : "muted"
+                          }
+                        >
+                          {tx.kind === "INCOME"
+                            ? "Receita"
+                            : tx.kind === "EXPENSE"
+                              ? tx.nature === "FIXED"
+                                ? "Fixa"
+                                : "Pontual"
+                              : "Transferência"}
+                        </Badge>
+                      </td>
+                      <td
+                        className={cn(
+                          "text-numeric pr-2 text-right font-medium whitespace-nowrap",
+                          tx.kind === "INCOME" && "text-income",
+                        )}
+                      >
+                        {tx.kind === "EXPENSE" ? "-" : tx.kind === "INCOME" ? "+" : ""}
+                        {formatCurrency(tx.amount)}
+                      </td>
+                      <td className="no-print text-right whitespace-nowrap">
+                        {tx.recurring_rule_id && (
+                          <Button
+                            variant={tx.paid ? "ghost" : "outline"}
+                            size="sm"
+                            className="mr-1"
+                            disabled={upsert.isPending}
+                            onClick={() => upsert.mutate({ id: tx.id, paid: !tx.paid })}
+                          >
+                            <CheckCircle2 className="size-4" />
+                            {tx.paid
+                              ? "Desfazer"
+                              : tx.kind === "INCOME"
+                                ? "Marcar recebido"
+                                : "Marcar pago"}
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Editar ${tx.description}`}
+                          onClick={() => openEdit(tx)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <ConfirmDialog
+                          title="Excluir este registro?"
+                          description="Essa ação não pode ser desfeita."
+                          onConfirm={() => remove.mutate(tx.id)}
+                          trigger={
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Excluir ${tx.description}`}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Panel>
     </div>

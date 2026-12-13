@@ -53,7 +53,7 @@ export function StatCard({
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
         {Icon ? (
           <span
-            className={cn("flex size-8 items-center justify-center rounded-lg", TONE_ICON[tone])}
+            className={cn("flex size-9 items-center justify-center rounded-xl", TONE_ICON[tone])}
           >
             <Icon className="size-4" aria-hidden />
           </span>
@@ -64,7 +64,7 @@ export function StatCard({
       ) : (
         <p
           className={cn(
-            "text-numeric mt-3 font-semibold",
+            "text-numeric mt-3 font-extrabold tracking-tight",
             size === "lg" ? "text-3xl lg:text-4xl" : "text-xl sm:text-2xl",
             TONE_TEXT[tone],
           )}

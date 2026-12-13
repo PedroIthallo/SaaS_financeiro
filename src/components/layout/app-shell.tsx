@@ -48,7 +48,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRecurringAutoSync } from "@/lib/api/recurring-sync";
 import { useProfile } from "@/lib/api/queries";
 import { useWorkspace } from "@/lib/api/family";
-import { useAutoSheetSync } from "@/lib/sheets/use-sheets";
+import { useAutoSheetSync, useInbox } from "@/lib/sheets/use-sheets";
 import { setPersonView, usePeople, usePersonView } from "@/lib/api/people";
 import { cn } from "@/lib/utils";
 
@@ -92,13 +92,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 ];
 
 const ALL_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
-
-const BOTTOM_NAV: NavItem[] = [
-  { to: "/dashboard", label: "Início", icon: LayoutDashboard },
-  { to: "/lancamentos", label: "Lançamentos", icon: ArrowLeftRight },
-  { to: "/orcamento", label: "Orçamento", icon: BarChart3 },
-  { to: "/assistente", label: "Assistente", icon: Sparkle },
-];
 
 function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(`${to}/`);
@@ -233,6 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useRecurringAutoSync();
   const workspace = useWorkspace();
   useAutoSheetSync();
+  const inboxCount = useInbox().data?.length ?? 0;
   const { people, hasFamily, nameOf } = usePeople();
   const personView = usePersonView();
   useEffect(() => {
@@ -384,12 +378,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <FloatingAssistant />
 
-      {/* Navegação inferior (celular/tablet) */}
+      {/* Navegação inferior (celular/tablet): Início · Lançamentos · [Lançar] · Caixa · Mais */}
       <nav
         aria-label="Atalhos"
-        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-start rounded-t-3xl border-t border-border bg-card/95 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_oklch(0.3_0.1_295/0.08)] backdrop-blur lg:hidden"
       >
-        {BOTTOM_NAV.map((item) => {
+        {[
+          { to: "/dashboard", label: "Início", icon: LayoutDashboard },
+          { to: "/lancamentos", label: "Lançamentos", icon: ArrowLeftRight },
+        ].map((item) => {
           const active = isActive(pathname, item.to);
           return (
             <Link
@@ -397,20 +394,46 @@ export function AppShell({ children }: { children: ReactNode }) {
               to={item.to}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
+                "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors",
                 active ? "text-primary" : "text-muted-foreground",
               )}
             >
-              <item.icon className="size-5" aria-hidden />
+              <item.icon className="size-6" aria-hidden />
               {item.label}
             </Link>
           );
         })}
+        <Link
+          to="/lancamentos"
+          search={{ novo: true }}
+          aria-label="Novo lançamento"
+          className="-mt-7 mx-auto flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_20px_oklch(0.49_0.24_293/0.4)] transition-transform active:scale-95"
+        >
+          <Plus className="size-7" aria-hidden />
+        </Link>
+        <Link
+          to="/caixa-de-entrada"
+          aria-current={isActive(pathname, "/caixa-de-entrada") ? "page" : undefined}
+          className={cn(
+            "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors",
+            isActive(pathname, "/caixa-de-entrada") ? "text-primary" : "text-muted-foreground",
+          )}
+        >
+          <span className="relative">
+            <Inbox className="size-6" aria-hidden />
+            {inboxCount > 0 ? (
+              <span className="absolute -top-1.5 -right-3 rounded-full bg-destructive px-1.5 text-[10px] leading-4 font-bold text-destructive-foreground">
+                {inboxCount > 99 ? "99+" : inboxCount}
+              </span>
+            ) : null}
+          </span>
+          Caixa
+        </Link>
         <button
           onClick={() => setMoreOpen(true)}
-          className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground"
+          className="flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"
         >
-          <MoreHorizontal className="size-5" aria-hidden />
+          <MoreHorizontal className="size-6" aria-hidden />
           Mais
         </button>
       </nav>

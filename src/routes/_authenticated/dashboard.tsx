@@ -3,6 +3,10 @@ import { useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
   AlertTriangle,
+  FileUp,
+  Plus,
+  Sparkles,
+  Target,
   CheckCircle2,
   CreditCard,
   Receipt,
@@ -114,6 +118,50 @@ function DashboardPage() {
         description="Como está o mês: o que entrou, o que saiu e o que sobrou."
         actions={<MonthPicker value={reference} onChange={setReference} />}
       />
+
+      {/* 0. Resumo em destaque */}
+      {loading ? (
+        <div className="h-64 animate-pulse rounded-[2rem] bg-primary/20" />
+      ) : (
+        <section
+          aria-label="Resumo"
+          className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[oklch(0.5_0.24_293)] to-[oklch(0.32_0.15_295)] p-6 text-white shadow-[0_18px_40px_oklch(0.4_0.2_293/0.28)] sm:p-8"
+        >
+          <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/10" />
+          <p className="text-sm font-semibold text-white/80">Saldo disponível</p>
+          <p className="text-numeric mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {formatCurrency(data.available)}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+            <span className="rounded-full bg-white/15 px-3 py-1.5">
+              Guardado {formatCurrency(data.saved)}
+            </span>
+            <span className="rounded-full bg-white/15 px-3 py-1.5">
+              Fim do mês {formatCurrency(data.projection.projectedBalance)}
+            </span>
+          </div>
+          <div className="mt-6 grid max-w-md grid-cols-4 gap-2">
+            {[
+              { to: "/lancamentos", label: "Lançar", icon: Plus, search: { novo: true } },
+              { to: "/caixa-de-entrada", label: "Importar", icon: FileUp },
+              { to: "/metas", label: "Metas", icon: Target },
+              { to: "/assistente", label: "Assistente", icon: Sparkles },
+            ].map((item) => (
+              <Link
+                key={item.label}
+                to={item.to}
+                {...(item.search ? { search: item.search } : {})}
+                className="group flex flex-col items-center gap-2 text-xs font-semibold"
+              >
+                <span className="flex size-14 items-center justify-center rounded-[1.25rem] bg-white text-primary shadow-sm transition-transform group-active:scale-95">
+                  <item.icon className="size-6" aria-hidden />
+                </span>
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 1. O essencial: 3 números */}
       {loading ? (
