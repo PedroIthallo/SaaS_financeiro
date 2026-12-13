@@ -43,6 +43,7 @@ export const TERMS_OF_USE: LegalSection[] = [
   {
     title: "5. Assistente com inteligência artificial",
     paragraphs: [
+      "A importação de extratos usa regras, o seu histórico e, quando necessário, inteligência artificial para sugerir categorias. As sugestões podem errar: confira cada movimentação antes de confirmar. Evite enviar extratos com dados de terceiros que você não possa compartilhar.",
       "O assistente usa inteligência artificial para responder perguntas e propor lançamentos com base nos dados da sua conta. As respostas são geradas automaticamente, podem conter erros e devem ser conferidas por você. Lançamentos propostos só são gravados depois da sua confirmação.",
       "Para funcionar, as informações necessárias da conversa e um resumo dos seus dados financeiros são enviados ao provedor de inteligência artificial contratado, conforme detalhado na Política de Privacidade.",
     ],
@@ -136,6 +137,7 @@ export const PRIVACY_POLICY: LegalSection[] = [
       "Compartilhamos dados apenas com prestadores necessários ao funcionamento, que os tratam em nosso nome: banco de dados e autenticação (Supabase), hospedagem da aplicação (Vercel), login social (Google) e provedor de inteligência artificial do assistente (atualmente Google Gemini, via API).",
       "Para o assistente, enviamos ao provedor de IA o texto da conversa e um resumo dos seus dados do período consultado (saldos, lançamentos, categorias, metas e orçamento). Não enviamos sua senha. Configuramos o uso por API, sem finalidade de publicidade; consulte as condições do provedor para saber como ele trata os dados.",
       "Cotações: ao pesquisar ou acompanhar um ativo, o código do ativo (por exemplo, PETR4) é consultado em fonte pública de cotações. Não enviamos seus dados pessoais nem seus valores.",
+      "Importação de extratos (opcional): arquivos OFX e CSV são lidos no seu navegador, e só as movimentações que você enviar para a Caixa de entrada ficam guardadas na sua conta. Arquivos PDF são enviados ao provedor de inteligência artificial apenas para a leitura. Para sugerir categorias, enviamos ao provedor de IA somente as descrições das movimentações e os nomes das suas categorias, sem valores, datas ou dados de conta. Nada é lançado sem a sua confirmação.",
       "Planilha de lançamentos (opcional): se você conectar uma planilha do Google Planilhas, o serviço lê as linhas de lançamento dessa planilha e escreve nela apenas o status de cada linha. O conteúdo da planilha fica sob as regras do Google e do titular da planilha; quem tem permissão de edição nela pode propor lançamentos, que só entram na conta depois de confirmados na Caixa de entrada. Você pode desconectar a planilha a qualquer momento.",
       "Conta familiar: os dados financeiros da conta ficam visíveis aos familiares convidados pelo titular, conforme a permissão que ele definiu.",
       "Também podemos divulgar dados quando exigido por lei, ordem judicial ou autoridade competente.",

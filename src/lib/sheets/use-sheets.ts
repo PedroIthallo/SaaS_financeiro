@@ -23,6 +23,12 @@ export interface InboxEntry {
   category_name: string | null;
   account_name: string | null;
   person_name: string | null;
+  source: "sheet" | "statement";
+  category_id: string | null;
+  account_id: string | null;
+  card_id: string | null;
+  suggestion: "history" | "rule" | "ai" | null;
+  possible_duplicate: boolean;
   status: "pending" | "approved" | "rejected";
   created_at: string;
 }
