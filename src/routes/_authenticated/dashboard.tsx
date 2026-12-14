@@ -346,7 +346,7 @@ function DashboardPage() {
                       </li>
                     ))}
                   </ul>
-                  <PopoverContent className="w-80" side="right" align="center">
+                  <PopoverContent className="w-80" side="right" align="center" draggable>
                     {selected ? (
                       <div className="space-y-2">
                         <p className="text-sm font-semibold">
