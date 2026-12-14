@@ -195,12 +195,12 @@
   --chart-6: oklch(0.709 0.159 294);
   --sidebar: oklch(0.14 0.03 295);
   --sidebar-foreground: oklch(0.871 0.005 286);
-  --sidebar-primary: oklch(0.696 0.149 162);
-  --sidebar-primary-foreground: oklch(0.262 0.049 173);
+  --sidebar-primary: oklch(0.72 0.17 295);
+  --sidebar-primary-foreground: oklch(0.18 0.05 295);
   --sidebar-accent: oklch(0.25 0.04 295);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.696 0.149 162);
+  --sidebar-ring: oklch(0.72 0.17 295);
 }
 
 @layer base {
@@ -277,6 +277,39 @@
     font-family: var(--font-display);
     letter-spacing: -0.015em;
   }
+}
+
+/* Itens do menu lateral como botões em relevo (3D). O selecionado fica "afundado em destaque". */
+@utility nav-3d {
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 2px 0 color-mix(in oklab, var(--color-sidebar) 70%, black),
+      0 4px 8px rgb(0 0 0 / 0.22);
+  }
+  &:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
+  }
+}
+
+@utility nav-3d-active {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--color-sidebar-accent) 62%, white),
+    var(--color-sidebar-accent)
+  );
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -2px 0 rgb(0 0 0 / 0.22),
+    0 3px 0 color-mix(in oklab, var(--color-sidebar) 55%, black),
+    0 9px 16px rgb(0 0 0 / 0.38);
 }
 
 @utility surface-panel {

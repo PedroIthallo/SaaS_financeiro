@@ -106,7 +106,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
             {group.label}
           </p>
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-1.5">
             {group.items.map((item) => {
               const active = isActive(pathname, item.to);
               return (
@@ -116,8 +116,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                    active && "bg-sidebar-accent text-sidebar-accent-foreground",
+                    "nav-3d group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 hover:text-sidebar-accent-foreground",
+                    active && "nav-3d-active font-semibold text-sidebar-accent-foreground",
                   )}
                 >
                   {active ? (
