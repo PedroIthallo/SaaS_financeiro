@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
   BarChart3,
   CreditCard,
   FileText,
@@ -97,15 +99,25 @@ function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({
+  onNavigate,
+  collapsed = false,
+}: {
+  onNavigate?: () => void;
+  collapsed?: boolean;
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <nav aria-label="Principal" className="flex flex-col gap-5">
       {NAV_GROUPS.map((group) => (
         <div key={group.label}>
-          <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
-            {group.label}
-          </p>
+          {collapsed ? (
+            <div className="mx-3 mb-2 h-px bg-sidebar-border" aria-hidden />
+          ) : (
+            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
+              {group.label}
+            </p>
+          )}
           <div className="flex flex-col gap-1.5">
             {group.items.map((item) => {
               const active = isActive(pathname, item.to);
@@ -115,19 +127,26 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   to={item.to}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   className={cn(
                     "nav-3d group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 hover:text-sidebar-accent-foreground",
+                    collapsed && "justify-center px-0",
                     active && "nav-3d-active font-semibold text-sidebar-accent-foreground",
                   )}
                 >
-                  {active ? (
+                  {active && !collapsed ? (
                     <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-sidebar-primary" />
                   ) : null}
                   <item.icon
-                    className={cn("size-4 shrink-0", active && "text-sidebar-primary")}
+                    className={cn(
+                      collapsed ? "size-5" : "size-4",
+                      "shrink-0",
+                      active && "text-sidebar-primary",
+                    )}
                     aria-hidden
                   />
-                  {item.label}
+                  {collapsed ? null : item.label}
                 </Link>
               );
             })}
@@ -138,13 +157,13 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function Brand({ className }: { className?: string }) {
+export function Brand({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <span className="flex size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
         <Wallet className="size-4.5" aria-hidden />
       </span>
-      <span className="font-display text-lg font-semibold">SaasFin</span>
+      {compact ? null : <span className="font-display text-lg font-semibold">SaasFin</span>}
     </div>
   );
 }
@@ -240,6 +259,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: profile } = useProfile();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    setCollapsed(localStorage.getItem("saasfin-sidebar") === "collapsed");
+  }, []);
+  function toggleSidebar() {
+    setCollapsed((value) => {
+      localStorage.setItem("saasfin-sidebar", value ? "open" : "collapsed");
+      return !value;
+    });
+  }
   const [searchOpen, setSearchOpen] = useState(false);
 
   async function signOut() {
@@ -266,18 +295,60 @@ export function AppShell({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
 
-      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto bg-sidebar px-3 py-5 text-sidebar-foreground lg:flex">
-        <div className="space-y-6">
-          <Brand className="px-3" />
-          <NavLinks />
-        </div>
-        <button
-          onClick={signOut}
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-        >
-          <LogOut className="size-4" aria-hidden /> Sair
-        </button>
-      </aside>
+      <div
+        className={cn(
+          "no-print sticky top-0 z-30 hidden h-screen shrink-0 transition-[width] duration-200 lg:block",
+          collapsed ? "w-[76px]" : "w-64",
+        )}
+      >
+        <aside className="flex h-full flex-col justify-between overflow-x-hidden overflow-y-auto bg-sidebar px-3 py-5 text-sidebar-foreground">
+          <div className="space-y-6">
+            <div
+              className={cn(
+                "flex items-center",
+                collapsed ? "justify-center" : "justify-between px-3",
+              )}
+            >
+              <Brand compact={collapsed} />
+              {collapsed ? null : (
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  aria-label="Recolher menu"
+                  title="Recolher menu"
+                  className="flex size-7 items-center justify-center rounded-full text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                >
+                  <ChevronLeft className="size-4" aria-hidden />
+                </button>
+              )}
+            </div>
+            <NavLinks collapsed={collapsed} />
+          </div>
+          <button
+            onClick={signOut}
+            title={collapsed ? "Sair" : undefined}
+            aria-label="Sair"
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <LogOut className={collapsed ? "size-5" : "size-4"} aria-hidden />
+            {collapsed ? null : "Sair"}
+          </button>
+        </aside>
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Expandir menu"
+            title="Expandir menu"
+            className="absolute top-7 -right-3 flex size-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[0_2px_8px_rgb(0_0_0/0.35)] transition-transform hover:scale-110 hover:text-sidebar-primary"
+          >
+            <ChevronRight className="size-3.5" aria-hidden />
+          </button>
+        ) : null}
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/90 px-4 py-3 backdrop-blur lg:px-8">
